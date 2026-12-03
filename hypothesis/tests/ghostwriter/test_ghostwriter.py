@@ -218,8 +218,8 @@ def test_ghostwriter_preserves_unicode_line_separators():
     )
 
 
-def test_ghostwriter_preserves_unicode_identifiers():
-    source = "just(lambda 𝑡𝑒𝑥𝑡: [𝑡𝑒𝑥𝑡])"
+@pytest.mark.parametrize("source", ["just(lambda 𝑡𝑒𝑥𝑡: [𝑡𝑒𝑥𝑡])", "just(𝑡𝑒𝑥𝑡)"])
+def test_ghostwriter_preserves_unicode_identifiers(source):
     assert ghostwriter._st_strategy_names(source) == f"st.{source}"
 
 
