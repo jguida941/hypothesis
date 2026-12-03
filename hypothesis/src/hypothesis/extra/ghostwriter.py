@@ -818,7 +818,7 @@ def _write_call(
 def _st_strategy_names(s: str) -> str:
     """Qualify strategy names, preserving literal text and lambda bindings."""
     tree = ast.parse(s, mode="eval")
-    bound_names = set()
+    bound_names: set[ast.Name] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Lambda):
             args = {
