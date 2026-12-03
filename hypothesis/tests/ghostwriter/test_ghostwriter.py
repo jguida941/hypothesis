@@ -145,6 +145,63 @@ def test_ghostwriter_preserves_lambda_bindings(func):
     get_test_function(ghostwriter.fuzz(func))()
 
 
+def takes_parameter_reference(callback=lambda text=1: text):
+    assert callback() == 1, "lambda parameter reference changed"
+
+
+def test_ghostwriter_preserves_lambda_parameter_reference():
+    get_test_function(ghostwriter.fuzz(takes_parameter_reference))()
+
+
+def takes_global_lambda_reference(callback=lambda: text):
+    assert callback() is text
+
+
+def test_ghostwriter_qualifies_global_lambda_reference():
+    get_test_function(ghostwriter.fuzz(takes_global_lambda_reference))()
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "lambda text=1: text",
+        "lambda text=1, /: text",
+        "lambda *, text=1: text",
+        "lambda *text: text",
+        "lambda **text: text",
+        "lambda integers=1: integers",
+        "lambda text=1: (lambda: text)()",
+        "lambda text=1: (lambda f=text: f)()",
+        'lambda text=1: f"{text!r}"',
+        "lambda text=1: [text for _ in range(1)]",
+        "lambda 𝑡𝑒𝑥𝑡=1: text",
+    ],
+)
+def test_ghostwriter_preserves_lambda_parameter_uses(source):
+    assert ghostwriter._st_strategy_names(f"just({source})") == f"st.just({source})"
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        (
+            "just(lambda text=text: text)",
+            "st.just(lambda text=st.text: text)",
+        ),
+        (
+            "just(lambda f=(lambda text=1: text): text())",
+            "st.just(lambda f=(lambda text=1: text): st.text())",
+        ),
+        (
+            "tuples(just(lambda text=1: text), text())",
+            "st.tuples(st.just(lambda text=1: text), st.text())",
+        ),
+    ],
+)
+def test_ghostwriter_distinguishes_local_and_global_names(source, expected):
+    assert ghostwriter._st_strategy_names(source) == expected
+
+
 def takes_formatter(formatter=lambda n: f"\t{{{just(n)!r}"):
     assert formatter(1) == "\t{just(1)"
 

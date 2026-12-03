@@ -816,15 +816,32 @@ def _write_call(
 
 
 def _st_strategy_names(s: str) -> str:
-    """Qualify strategy names without matching string literals."""
+    """Qualify strategy names, preserving literal text and lambda bindings."""
+    tree = ast.parse(s, mode="eval")
+    bound_names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Lambda):
+            args = {
+                arg.arg
+                for arg in ast.iter_child_nodes(node.args)
+                if isinstance(arg, ast.arg)
+            }
+            # Parameters bind names in the body, but not in their own defaults.
+            bound_names.update(
+                name
+                for name in ast.walk(node.body)
+                if isinstance(name, ast.Name) and name.id in args
+            )
+
     # AST columns are UTF-8 byte offsets; StringIO preserves physical lines.
     lines = [line.encode() for line in StringIO(s, newline="")]
     names = []
-    for node in ast.walk(ast.parse(s, mode="eval")):
+    for node in ast.walk(tree):
         if not (
             isinstance(node, ast.Name)
             and isinstance(node.ctx, ast.Load)
             and node.id in st.__all__
+            and node not in bound_names
         ):
             continue
         row = node.lineno - 1
