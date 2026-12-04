@@ -83,6 +83,7 @@ import types
 import warnings
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Iterable, Mapping
+from io import StringIO
 from itertools import permutations, zip_longest
 from keyword import iskeyword as _iskeyword
 from string import ascii_lowercase
@@ -672,6 +673,59 @@ def _imports_for_strategy(strategy):
     return imports
 
 
+def _strip_module_prefixes(code: str, *prefixes: str) -> str:
+    """Shorten module-qualified references, not literal text.
+
+    The existing import and name-binding assumptions still apply.
+    """
+    if not any(prefix in code for prefix in prefixes):
+        return code
+    # AST columns are UTF-8 byte offsets, and StringIO preserves physical lines.
+    raw = code.encode()
+    offsets = [0]
+    for line in StringIO(code, newline=""):
+        offsets.append(offsets[-1] + len(line.encode()))
+    encoded_prefixes = tuple(prefix.encode() for prefix in prefixes)
+    edits: list[tuple[int, int, bytes]] = []
+
+    class Strip(ast.NodeTransformer):
+        in_fstring = False
+
+        def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
+            start = offsets[node.lineno - 1] + node.col_offset
+            for prefix in encoded_prefixes:
+                if (
+                    isinstance(node.ctx, ast.Load)
+                    and node.value.end_lineno == node.lineno
+                    and node.value.end_col_offset == node.col_offset + len(prefix) - 1
+                    and raw.startswith(prefix, start)
+                ):
+                    edits.append((start, start + len(prefix), b""))
+                    return ast.copy_location(ast.Name(id=node.attr, ctx=node.ctx), node)
+            return self.generic_visit(node)
+
+        def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
+            if self.in_fstring:
+                return self.generic_visit(node)
+            self.in_fstring = True
+            first = len(edits)
+            self.generic_visit(node)
+            self.in_fstring = False
+            if len(edits) > first:
+                # Debug f-strings contain the original expression spelling as
+                # literal data. Let Python re-emit the outermost f-string.
+                assert node.end_lineno is not None and node.end_col_offset is not None
+                start = offsets[node.lineno - 1] + node.col_offset
+                end = offsets[node.end_lineno - 1] + node.end_col_offset
+                edits[first:] = [(start, end, ast.unparse(node).encode())]
+            return node
+
+    Strip().visit(ast.parse(code))
+    for start, end, replacement in sorted(edits, reverse=True):
+        raw = raw[:start] + replacement + raw[end:]
+    return raw.decode()
+
+
 def _valid_syntax_repr(strategy):
     # For binary_op, we pass a variable name - so pass it right back again.
     if isinstance(strategy, str):
@@ -711,13 +765,10 @@ def _valid_syntax_repr(strategy):
         # Return a syntactically-valid strategy repr, including fixing some
         # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
         # String-replace to hide the special case in from_type() for Decimal('snan')
-        r = (
-            repr(strategy)
-            .replace(".filter(_can_hash)", "")
-            .replace("hypothesis.strategies.", "")
-        )
-        # Replace <unknown> with ... in confusing lambdas
+        r = repr(strategy).replace(".filter(_can_hash)", "")
+        # Replace <unknown> with ... in confusing lambdas before parsing.
         r = re.sub(r"(lambda.*?: )(<unknown>)([,)])", r"\1...\3", r)
+        r = _strip_module_prefixes(r, "hypothesis.strategies.")
         compile(r, "<string>", "eval")
         # Finally, try to work out the imports we need for builds(), .map(),
         # .filter(), and .flatmap() to work without NameError
@@ -1092,7 +1143,7 @@ def _are_annotations_used(*functions: Callable) -> bool:
 def _make_test(imports: ImportSet, body: str) -> str:
     # Discarding "builtins." and "__main__" probably isn't particularly useful
     # for user code, but important for making a good impression in demos.
-    body = body.replace("builtins.", "").replace("__main__.", "")
+    body = _strip_module_prefixes(body, "builtins.", "__main__.")
     imports |= {("hypothesis", "given"), ("hypothesis", "strategies as st")}
     if "        reject()\n" in body:
         imports.add(("hypothesis", "reject"))
