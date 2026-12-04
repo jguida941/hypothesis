@@ -25,7 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
 from types import FunctionType, ModuleType
-from typing import Any, ForwardRef, TypeVar
+from typing import Any, ForwardRef, Literal, TypeVar
 
 import attr
 import click
@@ -81,8 +81,10 @@ def test_style_validation():
         ghostwriter._check_style("not a valid style")
 
 
-def test_strategies_with_invalid_syntax_repr_as_nothing():
-    msg = "$$ this repr is not Python syntax $$"
+@pytest.mark.parametrize(
+    "msg", ["$ this repr is not Python syntax $", "hypothesis.strategies.("]
+)
+def test_strategies_with_invalid_syntax_repr_as_nothing(msg):
 
     class NoRepr:
         def __repr__(self):
@@ -283,6 +285,80 @@ def test_no_hashability_filter():
     source_code = ghostwriter.fuzz(hopefully_hashable)
     assert "@given(foo=st.sets(st.decimals()))" in source_code
     assert "_can_hash" not in source_code
+
+
+def takes_builtins_prefix(value: Literal["builtins.marker"]):
+    assert value == "builtins.marker"
+
+
+def takes_main_prefix(value: Literal["__main__.marker"]):
+    assert value == "__main__.marker"
+
+
+def takes_strategies_prefix(value: Literal["hypothesis.strategies.marker"]):
+    assert value == "hypothesis.strategies.marker"
+
+
+def takes_call_shaped_prefix(value: Literal["builtins.str()"]):
+    assert value == "builtins.str()"
+
+
+def takes_bytes_prefix(value: Literal[b"builtins.marker"]):
+    assert value == b"builtins.marker"
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        takes_builtins_prefix,
+        takes_main_prefix,
+        takes_strategies_prefix,
+        takes_call_shaped_prefix,
+        takes_bytes_prefix,
+    ],
+)
+def test_ghostwriter_preserves_literal_module_prefixes(func):
+    get_test_function(ghostwriter.fuzz(func))()
+
+
+def takes_mixed_prefix_callback(
+    callback=lambda n: f"builtins.marker {builtins.abs(n)}",
+):
+    assert callback(1) == "builtins.marker 1"
+
+
+def takes_debug_prefix_callback(callback=lambda n: f"{builtins.abs(n)=}"):
+    assert callback(1) == "builtins.abs(n)=1"
+
+
+def takes_quote_fill_callback(callback=lambda n: f"{builtins.format(n):'>3}"):
+    assert callback(1) == "''1"
+
+
+def takes_nested_format_callback(
+    callback=lambda: f"{'a':{{builtins.len('ab')}.pop()}}",
+):
+    assert callback() == "a "
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        takes_mixed_prefix_callback,
+        takes_debug_prefix_callback,
+        takes_quote_fill_callback,
+        takes_nested_format_callback,
+    ],
+)
+def test_ghostwriter_preserves_callback_values_when_shortening_prefixes(func):
+    get_test_function(ghostwriter.fuzz(func))()
+
+
+def test_ghostwriter_prefix_removal_with_unicode_source_offsets():
+    source = 'value = ("é\u2028", "builtins.marker", builtins.abs(-1))'
+    namespace = {}
+    exec(ghostwriter._make_test(set(), source), namespace)
+    assert namespace["value"] == ("é\u2028", "builtins.marker", 1)
 
 
 @pytest.mark.parametrize(
