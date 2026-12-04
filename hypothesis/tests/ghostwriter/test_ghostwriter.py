@@ -94,6 +94,106 @@ def test_strategies_with_invalid_syntax_repr_as_nothing():
     assert ghostwriter._valid_syntax_repr(s)[1] == "nothing()"
 
 
+def takes_builtins_literal(value: Literal["builtins.marker"]):
+    assert value == "builtins.marker"
+
+
+def takes_main_literal(value: Literal["__main__.marker"]):
+    assert value == "__main__.marker"
+
+
+def takes_strategies_literal(value: Literal["hypothesis.strategies.marker"]):
+    assert value == "hypothesis.strategies.marker"
+
+
+@pytest.mark.parametrize(
+    "func", [takes_builtins_literal, takes_main_literal, takes_strategies_literal]
+)
+def test_preserves_module_prefixes_in_literals(func):
+    get_test_function(ghostwriter.fuzz(func))()
+
+
+def takes_formatted_callback(callback=lambda n: f"{builtins.len(n):'>3}"):
+    assert callback([0]) == "''1"
+
+
+def takes_nested_format_callback(
+    callback=lambda n: f"{n:{{builtins.len('ab')}.pop()}}",
+):
+    assert callback("a") == "a "
+
+
+def takes_debug_callback(callback=lambda n: f"{builtins.len(n)=}"):
+    assert callback([0]) == "builtins.len(n)=1"
+
+
+@pytest.mark.parametrize(
+    "func",
+    [takes_formatted_callback, takes_nested_format_callback, takes_debug_callback],
+)
+def test_preserves_fstring_callback_behavior(func):
+    get_test_function(ghostwriter.fuzz(func))()
+
+
+class UnicodeAttributeCallback:
+    def __repr__(self):
+        return "lambda value: f'{value.𝑡𝑒𝑥𝑡} {hypothesis.strategies.just(1)}'"
+
+    def __call__(self, value):
+        return f"{value.text} just(1)"
+
+
+def takes_unicode_attribute(callback=UnicodeAttributeCallback()):
+    assert callback(SimpleNamespace(text="ok")) == "ok just(1)"
+
+
+def test_prefix_removal_preserves_unicode_identifier_spelling():
+    get_test_function(ghostwriter.fuzz(takes_unicode_attribute))()
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "('builtins.marker', b'__main__.marker', 'builtins.len()')",
+        'f"builtins.marker {builtins.len([1])}"',
+        'f"{builtins.len([1])=}"',
+        'f"{builtins.len([1])=:03}"',
+        'f"{builtins.len([1]):[>3}"',
+        'f"{builtins.len([1]):{builtins.len([1, 2, 3])}}"',
+        'rf"π {{builtins.marker}} {builtins.len([1])}"',
+        "f\"{f'builtins.marker {builtins.len([1])}'}\"",
+        "(lambda 𝑣: ('π', builtins.len(𝑣)))([1])",
+        "(otherbuiltins.len([1]), obj.builtins.len([1, 2]))",
+    ],
+)
+def test_prefix_removal_preserves_expression_values(expression):
+    namespace = {"otherbuiltins": builtins, "obj": SimpleNamespace(builtins=builtins)}
+    exec(ghostwriter._make_test(set(), f"result = {expression}"), namespace)
+    assert namespace["result"] == eval(expression, {**namespace, "builtins": builtins})
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_prefix_removal_preserves_physical_lines(newline):
+    body = 'x = "a\u2028abcdefghijklmnop"\ny = "builtins.marker"\nz = builtins.len(x)\n'
+    body = body.replace("\n", newline)
+    namespace = {}
+    exec(ghostwriter._make_test(set(), body), namespace)
+    assert (namespace["x"], namespace["y"], namespace["z"]) == (
+        "a\u2028abcdefghijklmnop",
+        "builtins.marker",
+        18,
+    )
+
+
+@pytest.mark.parametrize("invalid_repr", ["(", "<unknown>"])
+def test_prefix_removal_handles_invalid_strategy_repr(invalid_repr):
+    class OddRepr:
+        def __repr__(self):
+            return invalid_repr
+
+    assert ghostwriter._valid_syntax_repr(just(OddRepr()))[1] == "nothing()"
+
+
 class AnEnum(enum.Enum):
     a = "value of AnEnum.a"
     b = "value of AnEnum.b"

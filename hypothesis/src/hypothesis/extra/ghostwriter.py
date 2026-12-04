@@ -673,6 +673,50 @@ def _imports_for_strategy(strategy):
     return imports
 
 
+def _strip_module_prefixes(source):
+    # Only shorten executable attribute references, never matching literal text.
+    # As before, the shortened names must have the same bindings in the test.
+    # Run after strategy qualification, which depends on identifier spelling.
+    encoded = source.encode()
+    offsets = [0]
+    for line in StringIO(source, newline=""):
+        offsets.append(offsets[-1] + len(line.encode()))
+    edits = []
+
+    def start(node):
+        return offsets[node.lineno - 1] + node.col_offset
+
+    def end(node):
+        return offsets[node.end_lineno - 1] + node.end_col_offset
+
+    class StripPrefixes(ast.NodeTransformer):
+        def visit_Attribute(self, node):
+            self.generic_visit(node)
+            segment = ast.get_source_segment(source, node)
+            for prefix in ("builtins", "__main__"):
+                if ast.get_source_segment(
+                    source, node.value
+                ) == prefix and segment.startswith(prefix + "."):
+                    edits.append((start(node), start(node) + len(prefix) + 1, b""))
+                    return ast.copy_location(ast.Name(id=node.attr, ctx=node.ctx), node)
+            return node
+
+        def visit_JoinedStr(self, node):
+            before = len(edits)
+            self.generic_visit(node)
+            if len(edits) != before:
+                # Debug f-strings carry their expression's original text as a
+                # literal. Let Python preserve that text and handle field syntax.
+                del edits[before:]
+                edits.append((start(node), end(node), ast.unparse(node).encode()))
+            return node
+
+    StripPrefixes().visit(ast.parse(source))
+    for first, last, replacement in sorted(edits, reverse=True):
+        encoded = encoded[:first] + replacement + encoded[last:]
+    return encoded.decode()
+
+
 def _valid_syntax_repr(strategy):
     # For binary_op, we pass a variable name - so pass it right back again.
     if isinstance(strategy, str):
@@ -1130,7 +1174,7 @@ def _are_annotations_used(*functions: Callable) -> bool:
 def _make_test(imports: ImportSet, body: str) -> str:
     # Discarding "builtins." and "__main__" probably isn't particularly useful
     # for user code, but important for making a good impression in demos.
-    body = body.replace("builtins.", "").replace("__main__.", "")
+    body = _strip_module_prefixes(body)
     imports |= {("hypothesis", "given"), ("hypothesis", "strategies as st")}
     if "        reject()\n" in body:
         imports.add(("hypothesis", "reject"))

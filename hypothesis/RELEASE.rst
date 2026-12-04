@@ -1,7 +1,6 @@
 RELEASE_TYPE: patch
 
-This patch fixes a bug in :ref:`the Ghostwriter <ghostwriter>` where generated
-tests could change a lambda parameter reference, such as ``text``, to a strategy
-reference, such as ``st.text`` (:issue:`5002`).
+This patch fixes :doc:`the Ghostwriter <ghostwriter>` changing literal values
+containing ``builtins.`` or ``__main__.`` when generating tests (:issue:`5003`).
 
-Thanks to Justin Guida for this fix!
+Thanks to Justin Guida for reporting and fixing this issue!
