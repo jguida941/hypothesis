@@ -24,13 +24,14 @@ from collections.abc import KeysView, Sequence, Sized, ValuesView
 from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
-from types import FunctionType, ModuleType
+from types import FunctionType, ModuleType, SimpleNamespace
 from typing import Any, ForwardRef, Literal, TypeVar, get_args
 
 import attr
 import click
 import pytest
 
+import hypothesis
 from hypothesis import HealthCheck, assume, settings
 from hypothesis.errors import InvalidArgument, Unsatisfiable
 from hypothesis.extra import cli, ghostwriter
@@ -159,6 +160,58 @@ def takes_global_lambda_reference(callback=lambda: text):
 
 def test_ghostwriter_qualifies_global_lambda_reference():
     get_test_function(ghostwriter.fuzz(takes_global_lambda_reference))()
+
+
+def takes_qualified_strategy_reference(
+    callback=lambda text=1: hypothesis.strategies.text,
+):
+    assert callback() is text
+
+
+def takes_qualified_strategy_call(callback=lambda text=1: hypothesis.strategies.text()):
+    assert repr(callback()) == "text()"
+
+
+def takes_qualified_strategy_with_st_parameter(
+    callback=lambda st=1: hypothesis.strategies.text,
+):
+    assert callback() is text
+
+
+def takes_nested_qualified_strategy(
+    callback=lambda text=1: (lambda: hypothesis.strategies.text)(),
+):
+    assert callback() is text
+
+
+def takes_unshadowed_qualified_strategy(callback=lambda: hypothesis.strategies.text):
+    assert callback() is text
+
+
+def takes_local_hypothesis(callback=lambda hypothesis: hypothesis.strategies.text):
+    local = SimpleNamespace(strategies=SimpleNamespace(text="sentinel"))
+    assert callback(local) == "sentinel"
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        takes_qualified_strategy_reference,
+        takes_qualified_strategy_call,
+        takes_qualified_strategy_with_st_parameter,
+        takes_nested_qualified_strategy,
+        takes_unshadowed_qualified_strategy,
+        takes_local_hypothesis,
+    ],
+)
+def test_ghostwriter_preserves_qualified_strategy_bindings(func):
+    get_test_function(ghostwriter.fuzz(func))()
+
+
+def test_ghostwriter_does_not_import_strategy_names_in_literals():
+    imports, source = ghostwriter._valid_syntax_repr(just("hypothesis.strategies.text"))
+    assert "hypothesis" not in imports
+    assert source == "just('hypothesis.strategies.text')"
 
 
 @pytest.mark.parametrize(

@@ -712,17 +712,23 @@ def _valid_syntax_repr(strategy):
         # Return a syntactically-valid strategy repr, including fixing some
         # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
         # String-replace to hide the special case in from_type() for Decimal('snan')
-        r = (
-            repr(strategy)
-            .replace(".filter(_can_hash)", "")
-            .replace("hypothesis.strategies.", "")
-        )
+        r = repr(strategy).replace(".filter(_can_hash)", "")
         # Replace <unknown> with ... in confusing lambdas
         r = re.sub(r"(lambda.*?: )(<unknown>)([,)])", r"\1...\3", r)
         compile(r, "<string>", "eval")
         # Finally, try to work out the imports we need for builds(), .map(),
         # .filter(), and .flatmap() to work without NameError
-        imports = {i for i in _imports_for_strategy(strategy) if i[1] in r}
+        imports: ImportSet = {i for i in _imports_for_strategy(strategy) if i[1] in r}
+        # Keep qualified references intact: removing their prefix can capture a
+        # lambda parameter with the same name as a strategy.
+        if any(
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "hypothesis"
+            and node.attr == "strategies"
+            for node in ast.walk(ast.parse(r, mode="eval"))
+        ):
+            imports.add("hypothesis")
         return imports, r
     except (SyntaxError, RecursionError, InvalidArgument):
         return set(), "nothing()"
