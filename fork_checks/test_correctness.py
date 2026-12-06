@@ -2658,3 +2658,51 @@ def test_GW_032_given_strategy_controls(given_strategy_cases):
         ("only argument", (module, ghostwriter.fuzz, ("generator_of_type_variables",),
                            "st.from_type(Generator)")),
     ])
+
+
+@pytest.fixture
+def shared_argument_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "gw_shared_argument_cases", '''\
+import collections.abc
+import typing
+
+T = typing.TypeVar("T")
+
+def awaitable_of_type_variable(value: collections.abc.Awaitable[T]) -> None:
+    pass
+
+def plain_integer(value: int) -> None:
+    pass
+
+def plain_text(value: str) -> None:
+    pass
+
+def unannotated(value) -> None:
+    pass
+''')
+
+
+def check_shared_argument(style, module, names, expected, exact):
+    source = ghostwriter.equivalent(*(getattr(module, name) for name in names), style=style)
+    given = " ".join(source[source.index("@given("):source.index("def test_")].split())
+    assert given == expected if exact else expected in given, given
+
+
+def test_GW_033_shared_argument_collapse(shared_argument_cases):
+    module = shared_argument_cases
+    check_forms(check_shared_argument, [
+        ("unresolved first", (module, ("awaitable_of_type_variable", "plain_integer"),
+                              "st.integers()", False)),
+        ("unresolved second", (module, ("plain_integer", "awaitable_of_type_variable"),
+                               "st.integers()", False)),
+    ])
+
+
+def test_GW_033_shared_argument_controls(shared_argument_cases):
+    module = shared_argument_cases
+    check_forms(check_shared_argument, [
+        ("no strategy for one function", (module, ("unannotated", "plain_integer"),
+                                          "@given(value=st.integers())", True)),
+        ("both written", (module, ("plain_text", "plain_integer"),
+                          "@given(value=st.one_of(st.text(), st.integers()))", True)),
+    ])

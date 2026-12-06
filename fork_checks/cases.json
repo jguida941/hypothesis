@@ -485,5 +485,15 @@
     "issue": 39,
     "role": "control",
     "title": "Given strategy without type variables, and the fallback as only argument"
+  },
+  "test_GW_033_shared_argument_collapse": {
+    "issue": 40,
+    "role": "defect",
+    "title": "Shared argument written st.nothing() when one annotation cannot be resolved"
+  },
+  "test_GW_033_shared_argument_controls": {
+    "issue": 40,
+    "role": "control",
+    "title": "Shared argument with no strategy for one function, and with both written"
   }
 }
