@@ -826,11 +826,13 @@ def _strategy_repr(strategy, prefix):
     # Remove any typevars; we don't exploit them so they're just clutter here
     if (
         isinstance(strategy, LazyStrategy)
-        and strategy.function.__name__ == st.from_type.__name__
+        and strategy.function is st.from_type
         and strategy._LazyStrategy__representation is None
     ):
-        strategy._LazyStrategy__args = tuple(
-            _strip_typevars(a) for a in strategy._LazyStrategy__args
+        strategy = LazyStrategy(
+            st.from_type,
+            tuple(_strip_typevars(a) for a in strategy._LazyStrategy__args),
+            {},
         )
     # Return a syntactically-valid strategy repr, including fixing some
     # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
