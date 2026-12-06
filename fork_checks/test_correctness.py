@@ -278,3 +278,624 @@ def test_EDU_003_property_choice():
     source = ghostwriter.idempotent(educational_increment)
     with pytest.raises(AssertionError):
         generated_test(source)()
+
+
+# Generated tests for both supported styles must exercise the intended callable.
+def run_registered_generated(source, expected_annotation=None):
+    import inspect
+    import types
+    import typing
+    import unittest
+
+    module = types.ModuleType("fork_registered_generated")
+    with mock.patch.dict(sys.modules, {module.__name__: module}):
+        exec(compile(source, "<generated>", "exec"), vars(module))
+        tests = []
+        for name, value in vars(module).items():
+            if name.startswith("test_") and inspect.isfunction(value):
+                tests.append(value)
+            elif (isinstance(value, type) and value.__module__ == module.__name__
+                  and issubclass(value, unittest.TestCase)):
+                for method in unittest.defaultTestLoader.getTestCaseNames(value):
+                    tests.append(getattr(value(method), method))
+        assert len(tests) == 1, source
+        if expected_annotation is not None:
+            hints = typing.get_type_hints(tests[0].hypothesis.inner_test, include_extras=True)
+            assert hints.get("value") == expected_annotation, hints
+        tests[0]()
+
+
+def check_forms(check, cases):
+    problems = []
+    for style in ("pytest", "unittest"):
+        for label, args in cases:
+            try:
+                check(style, *args)
+            except (Exception, pytest.fail.Exception) as exc:
+                problems.append(f"{style}/{label}: {type(exc).__name__}: {exc}")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.fixture
+def binding_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "ghostwriter_seed_probe", '''\
+from typing import Literal
+
+CALLS = []
+
+def encode_value0(value0: Literal[2]):
+    CALLS.append(("encode", value0))
+    return str(value0)
+
+def encode_number(number: Literal[2]):
+    CALLS.append(("encode", number))
+    return str(number)
+
+def decode_number(encoded: str):
+    CALLS.append(("decode", encoded))
+    return int(encoded)
+
+def bad_value1(value1: Literal[2]):
+    CALLS.append(("bad", value1))
+    return value1 + 1
+
+def bad_number(number: Literal[2]):
+    CALLS.append(("bad", number))
+    return number + 1
+
+def identity_int(number: int):
+    CALLS.append(("identity", number))
+    return number
+
+def stable_result(x: Literal[2], result: Literal[7] = 7):
+    CALLS.append(("config", result))
+    assert result == 7, ("configuration changed", result)
+    return x
+
+def stable_config(x: Literal[2], config: Literal[7] = 7):
+    CALLS.append(("config", config))
+    assert config == 7
+    return x
+
+def equiv_first(result_equiv_first: Literal[2]):
+    CALLS.append(("first", result_equiv_first))
+    return result_equiv_first + 1
+
+def equiv_second(result_equiv_first: Literal[2]):
+    CALLS.append(("second", result_equiv_first))
+    return result_equiv_first + 1
+
+def equiv_first_control(number: Literal[2]):
+    CALLS.append(("first", number))
+    return number + 1
+
+def equiv_second_control(number: Literal[2]):
+    CALLS.append(("second", number))
+    return number + 1
+
+def module_collision(ghostwriter_seed_probe: Literal[1]):
+    CALLS.append(("target", ghostwriter_seed_probe))
+    assert ghostwriter_seed_probe == 1
+
+def module_control(number: Literal[1]):
+    CALLS.append(("target", number))
+    assert number == 1
+''')
+
+
+@pytest.fixture
+def dependency_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "ghostwriter_dependency_probe", '''\
+import cmath
+import math
+import re
+import typing
+
+PATTERN = re.compile("a+", re.IGNORECASE)
+CALLS = []
+
+def plain_number(value: float):
+    CALLS.append("number")
+    assert isinstance(value, float)
+
+def integer_metadata(value: typing.Annotated[float, 1]):
+    plain_number(value)
+
+def fractional_metadata(value: typing.Annotated[float, 0.5]):
+    plain_number(value)
+
+def regex_direct(value=PATTERN):
+    CALLS.append("direct")
+    assert isinstance(value, re.Pattern) and value == PATTERN
+
+def regex_list(value=[PATTERN]):
+    CALLS.append("list")
+    assert isinstance(value, list) and value == [PATTERN]
+
+def regex_tuple(value=(PATTERN,)):
+    CALLS.append("tuple")
+    assert isinstance(value, tuple) and value == (PATTERN,)
+
+def regex_dict(value={"item": PATTERN}):
+    CALLS.append("dict")
+    assert isinstance(value, dict) and value == {"item": PATTERN}
+
+def regex_key(value={PATTERN: "item"}):
+    CALLS.append("key")
+    assert value == {PATTERN: "item"}
+
+def regex_deep(value={"items": [(PATTERN,)]}):
+    CALLS.append("deep")
+    assert value == {"items": [(PATTERN,)]}
+
+def regex_set(value={PATTERN}):
+    CALLS.append("set")
+    assert isinstance(value, set) and value == {PATTERN}
+
+def regex_frozenset(value=frozenset({PATTERN})):
+    CALLS.append("frozenset")
+    assert isinstance(value, frozenset) and value == frozenset({PATTERN})
+
+def literal_list(value=[1]):
+    CALLS.append("literal_list")
+    assert value == [1]
+
+def literal_tuple(value=(1,)):
+    CALLS.append("literal_tuple")
+    assert value == (1,)
+
+def literal_dict(value={"item": 1}):
+    CALLS.append("literal_dict")
+    assert value == {"item": 1}
+
+def callback_label(callback):
+    if callback is math.sqrt:
+        return "math.sqrt"
+    if callback is cmath.sqrt:
+        return "cmath.sqrt"
+    if callback is math.floor:
+        return "math.floor"
+    return "other:" + repr(callback)
+
+def callback_math(callback=math.sqrt):
+    CALLS.append(callback_label(callback))
+    return 0
+
+def callback_complex(callback=cmath.sqrt):
+    CALLS.append(callback_label(callback))
+    return 0
+
+def callback_same(callback=math.sqrt):
+    CALLS.append(callback_label(callback))
+    return 0
+
+def callback_distinct(callback=math.floor):
+    CALLS.append(callback_label(callback))
+    return 0
+''')
+
+
+@pytest.fixture
+def exception_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "ghostwriter_exception_probe", '''\
+from typing import Literal
+
+CALLS = []
+
+class Child(RuntimeError):
+    pass
+
+class Sibling(RuntimeError):
+    pass
+
+class Left:
+    class Error(RuntimeError):
+        pass
+
+class Right:
+    class Error(RuntimeError):
+        pass
+
+def class_name(cls):
+    return cls.__module__ + "." + cls.__qualname__
+
+def call(name, value, error, result):
+    CALLS.append({
+        "function": name,
+        "argument_type": class_name(type(value)),
+        "argument_repr": repr(value),
+        "argument_matches": type(value) is int and value == 7,
+    })
+    assert type(value) is int and value == 7, "expected original argument 7"
+    if error is not None:
+        CALLS[-1]["raises"] = class_name(error)
+        raise error(name)
+    CALLS[-1]["returns"] = result
+    return result
+
+def base_first(value: Literal[7]):
+    return call("base_first", value, RuntimeError, None)
+
+def base_second(value: Literal[7]):
+    return call("base_second", value, RuntimeError, None)
+
+def child_first(value: Literal[7]):
+    return call("child_first", value, Child, None)
+
+def child_second(value: Literal[7]):
+    return call("child_second", value, Child, None)
+
+def sibling(value: Literal[7]):
+    return call("sibling", value, Sibling, None)
+
+def left_error(value: Literal[7]):
+    return call("left_error", value, Left.Error, None)
+
+def right_error(value: Literal[7]):
+    return call("right_error", value, Right.Error, None)
+
+def return_first(value: Literal[7]):
+    return call("return_first", value, None, 7)
+
+def return_second(value: Literal[7]):
+    return call("return_second", value, None, 7)
+
+def return_different(value: Literal[7]):
+    return call("return_different", value, None, 8)
+
+def first_config_return(config: Literal[7]):
+    return call("first_config_return", config, None, 7)
+
+def second_config_return(config: Literal[7]):
+    return call("second_config_return", config, None, 7)
+
+def first_config_error(config: Literal[7]):
+    return call("first_config_error", config, RuntimeError, 7)
+
+def second_config_error(config: Literal[7]):
+    return call("second_config_error", config, RuntimeError, 7)
+
+def first_exc_type_return(exc_type: Literal[7]):
+    return call("first_exc_type_return", exc_type, None, 7)
+
+def second_exc_type_return(exc_type: Literal[7]):
+    return call("second_exc_type_return", exc_type, None, 7)
+
+def first_exc_type_error(exc_type: Literal[7]):
+    return call("first_exc_type_error", exc_type, RuntimeError, 7)
+
+def second_exc_type_error(exc_type: Literal[7]):
+    return call("second_exc_type_error", exc_type, RuntimeError, 7)
+
+def first_exc_return(exc: Literal[7]):
+    return call("first_exc_return", exc, None, 7)
+
+def second_exc_return(exc: Literal[7]):
+    return call("second_exc_return", exc, None, 7)
+
+def first_exc_error(exc: Literal[7]):
+    return call("first_exc_error", exc, RuntimeError, 7)
+
+def second_exc_error(exc: Literal[7]):
+    return call("second_exc_error", exc, RuntimeError, 7)
+
+def first_target_return(target: Literal[7]):
+    return call("first_target_return", target, None, 7)
+
+def second_target_return(target: Literal[7]):
+    return call("second_target_return", target, None, 7)
+
+def first_target_error(target: Literal[7]):
+    return call("first_target_error", target, RuntimeError, 7)
+
+def second_target_error(target: Literal[7]):
+    return call("second_target_error", target, RuntimeError, 7)
+
+def first_type_return(type: Literal[7]):
+    return call("first_type_return", type, None, 7)
+
+def second_type_return(type: Literal[7]):
+    return call("second_type_return", type, None, 7)
+
+def first_type_error(type: Literal[7]):
+    return call("first_type_error", type, RuntimeError, 7)
+
+def second_type_error(type: Literal[7]):
+    return call("second_type_error", type, RuntimeError, 7)
+
+def first_pytest_return(pytest: Literal[7]):
+    return call("first_pytest_return", pytest, None, 7)
+
+def second_pytest_return(pytest: Literal[7]):
+    return call("second_pytest_return", pytest, None, 7)
+
+def first_pytest_error(pytest: Literal[7]):
+    return call("first_pytest_error", pytest, RuntimeError, 7)
+
+def second_pytest_error(pytest: Literal[7]):
+    return call("second_pytest_error", pytest, RuntimeError, 7)
+
+def first_Exception_return(Exception: Literal[7]):
+    return call("first_Exception_return", Exception, None, 7)
+
+def second_Exception_return(Exception: Literal[7]):
+    return call("second_Exception_return", Exception, None, 7)
+
+def first_Exception_error(Exception: Literal[7]):
+    return call("first_Exception_error", Exception, RuntimeError, 7)
+
+def second_Exception_error(Exception: Literal[7]):
+    return call("second_Exception_error", Exception, RuntimeError, 7)
+''')
+
+
+def check_roundtrip(style, module, first, second, valid):
+    first, second = getattr(module, first), getattr(module, second)
+    assert (second(first(2)) == 2) == valid
+    module.CALLS.clear()
+    source = ghostwriter.roundtrip(first, second, style=style)
+    if valid:
+        run_registered_generated(source)
+    else:
+        with pytest.raises(AssertionError):
+            run_registered_generated(source)
+    if valid:
+        assert ("encode", 2) in module.CALLS
+        assert ("decode", "2") in module.CALLS
+    else:
+        assert module.CALLS and len(module.CALLS) % 2 == 0
+        for (first_name, original), (second_name, received) in zip(
+            module.CALLS[::2], module.CALLS[1::2], strict=True
+        ):
+            assert first_name == "bad" and second_name == "identity"
+            assert received == original + 1
+
+
+def test_GW_011_roundtrip_binding(binding_cases):
+    check_forms(check_roundtrip, [
+        ("valid", (binding_cases, "encode_value0", "decode_number", True)),
+        ("invalid", (binding_cases, "bad_value1", "identity_int", False)),
+    ])
+
+
+def test_GW_011_roundtrip_controls(binding_cases):
+    check_forms(check_roundtrip, [
+        ("valid", (binding_cases, "encode_number", "decode_number", True)),
+        ("invalid", (binding_cases, "bad_number", "identity_int", False)),
+    ])
+
+
+def check_idempotence(style, module, name):
+    func = getattr(module, name)
+    assert func(2) == 2
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.idempotent(func, style=style))
+    assert len(module.CALLS) >= 2
+    assert set(module.CALLS) == {("config", 7)}
+
+
+def test_GW_011_idempotent_binding(binding_cases):
+    check_forms(check_idempotence, [("result", (binding_cases, "stable_result"))])
+
+
+def test_GW_011_idempotent_control(binding_cases):
+    check_forms(check_idempotence, [("config", (binding_cases, "stable_config"))])
+
+
+def check_common_input(style, module, names):
+    funcs = tuple(getattr(module, name) for name in names)
+    assert funcs[0](2) == funcs[1](2) == 3
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.equivalent(*funcs, style=style))
+    assert set(module.CALLS) == {("first", 2), ("second", 2)}, module.CALLS
+
+
+def test_GW_011_equivalent_binding(binding_cases):
+    check_forms(check_common_input, [
+        ("result", (binding_cases, ("equiv_first", "equiv_second"))),
+    ])
+
+
+def test_GW_011_equivalent_control(binding_cases):
+    check_forms(check_common_input, [
+        ("number", (binding_cases, ("equiv_first_control", "equiv_second_control"))),
+    ])
+
+
+def check_error_equivalence(style, module, names, expected, relaxed=True):
+    funcs = tuple(getattr(module, name) for name in names)
+    module.CALLS.clear()
+    direct = []
+    for func in funcs:
+        try:
+            result = func(7)
+        except RuntimeError as exc:
+            direct.append(("error", type(exc)))
+        else:
+            direct.append(("return", result))
+    assert len(module.CALLS) == len(funcs)
+    assert all(row["argument_matches"] for row in module.CALLS)
+    assert all(outcome == direct[0] for outcome in direct) == expected
+    expected_calls = {
+        row["function"]: (row.get("raises"), row.get("returns"))
+        for row in module.CALLS
+    }
+    module.CALLS.clear()
+    source = ghostwriter.equivalent(
+        *funcs, allow_same_errors=relaxed, style=style, annotate=False
+    )
+    failure = None
+    try:
+        run_registered_generated(source)
+    except (RuntimeError, AssertionError, pytest.fail.Exception) as exc:
+        failure = exc
+    assert {row["function"] for row in module.CALLS} == set(expected_calls), module.CALLS
+    assert all(row["argument_matches"] for row in module.CALLS), module.CALLS
+    assert all(
+        (row.get("raises"), row.get("returns")) == expected_calls[row["function"]]
+        for row in module.CALLS
+    ), module.CALLS
+    if expected:
+        assert failure is None, f"Equivalent functions rejected: {failure}"
+    else:
+        assert failure is not None, "Different outcomes accepted"
+        if isinstance(failure, RuntimeError):
+            assert type(failure) in {value for kind, value in direct if kind == "error"}
+
+
+def binding_error_cases(module, parameters, kind, relaxed=True):
+    return [
+        (parameter, (
+            module, (f"first_{parameter}_{kind}", f"second_{parameter}_{kind}"),
+            True, relaxed,
+        ))
+        for parameter in parameters
+    ]
+
+
+def test_GW_011_exception_locals(exception_cases):
+    check_forms(check_error_equivalence,
+        binding_error_cases(exception_cases, ("exc_type",), "return")
+        + binding_error_cases(exception_cases, ("exc_type", "exc"), "error")
+    )
+
+
+def test_GW_011_exception_local_controls(exception_cases):
+    check_forms(check_error_equivalence,
+        binding_error_cases(exception_cases, ("config", "exc"), "return")
+        + binding_error_cases(exception_cases, ("config",), "error")
+        + binding_error_cases(exception_cases, ("exc_type", "exc"), "return", False)
+    )
+
+
+def check_module_binding(style, module, name):
+    func = getattr(module, name)
+    func(1)
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.fuzz(func, style=style, annotate=False))
+    assert set(module.CALLS) == {("target", 1)}
+
+
+def test_GW_012_module_shadow(binding_cases):
+    check_forms(check_module_binding, [("module", (binding_cases, "module_collision"))])
+
+
+def test_GW_012_module_control(binding_cases):
+    check_forms(check_module_binding, [("number", (binding_cases, "module_control"))])
+
+
+def test_GW_012_global_shadow(exception_cases):
+    check_forms(check_error_equivalence,
+        binding_error_cases(exception_cases, ("target",), "return")
+        + binding_error_cases(exception_cases, ("type", "Exception", "pytest"), "error")
+    )
+
+
+def test_GW_012_global_controls(exception_cases):
+    check_forms(check_error_equivalence,
+        binding_error_cases(exception_cases, ("target", "type", "Exception", "pytest"), "return", False)
+        + binding_error_cases(exception_cases, ("type", "Exception", "pytest"), "return")
+        + binding_error_cases(exception_cases, ("target",), "error")
+    )
+    check_error_equivalence(
+        "unittest", exception_cases, ("first_pytest_error", "second_pytest_error"), True
+    )
+
+
+def test_GW_014_exact_exception_type(exception_cases):
+    check_forms(check_error_equivalence, [
+        ("base_child", (exception_cases, ("base_first", "child_second"), False)),
+        ("base_child_base", (exception_cases, ("base_first", "child_second", "base_second"), False)),
+        ("base_base_child", (exception_cases, ("base_first", "base_second", "child_second"), False)),
+    ])
+
+
+def test_GW_014_exception_controls(exception_cases):
+    assert exception_cases.Left.Error.__name__ == exception_cases.Right.Error.__name__
+    assert exception_cases.Left.Error is not exception_cases.Right.Error
+    check_forms(check_error_equivalence, [
+        ("same_base", (exception_cases, ("base_first", "base_second"), True)),
+        ("same_child", (exception_cases, ("child_first", "child_second"), True)),
+        ("child_base", (exception_cases, ("child_first", "base_second"), False)),
+        ("siblings", (exception_cases, ("child_first", "sibling"), False)),
+        ("distinct_same_name", (exception_cases, ("left_error", "right_error"), False)),
+        ("equal_returns", (exception_cases, ("return_first", "return_second"), True)),
+        ("unequal_returns", (exception_cases, ("return_first", "return_different"), False)),
+        ("error_return", (exception_cases, ("base_first", "return_second"), False)),
+        ("return_error", (exception_cases, ("return_first", "base_second"), False)),
+    ])
+
+
+def check_annotation(style, module, name, annotate):
+    import inspect
+
+    func = getattr(module, name)
+    func(1.0)
+    module.CALLS.clear()
+    expected = inspect.signature(func).parameters["value"].annotation if annotate else None
+    run_registered_generated(
+        ghostwriter.fuzz(func, style=style, annotate=annotate),
+        expected_annotation=expected,
+    )
+    assert set(module.CALLS) == {"number"}
+
+
+def test_GW_015_fractional_metadata(dependency_cases):
+    check_forms(check_annotation, [
+        ("fractional", (dependency_cases, "fractional_metadata", True)),
+    ])
+
+
+def test_GW_015_annotation_controls(dependency_cases):
+    check_forms(check_annotation, [
+        (f"{name}/{annotate}", (dependency_cases, name, annotate))
+        for name in ("plain_number", "integer_metadata")
+        for annotate in (False, True)
+    ] + [("fractional_no_annotation", (dependency_cases, "fractional_metadata", False))])
+
+
+def check_default(style, module, name, label):
+    func = getattr(module, name)
+    func()
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.fuzz(func, style=style, annotate=False))
+    assert set(module.CALLS) == {label}, module.CALLS
+
+
+def test_GW_016_nested_imports(dependency_cases):
+    check_forms(check_default, [
+        (name, (dependency_cases, "regex_" + name, name))
+        for name in ("list", "tuple", "dict", "key", "deep", "set", "frozenset")
+    ])
+
+
+def test_GW_016_import_controls(dependency_cases):
+    check_forms(check_default, [
+        ("direct", (dependency_cases, "regex_direct", "direct")),
+        *[(name, (dependency_cases, name, name))
+          for name in ("literal_list", "literal_tuple", "literal_dict")],
+    ])
+
+
+def check_named_callbacks(style, module, first, second, expected):
+    funcs = (getattr(module, first), getattr(module, second))
+    module.CALLS.clear()
+    assert funcs[0]() == funcs[1]() == 0
+    assert set(module.CALLS) == expected
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.equivalent(*funcs, style=style, annotate=False))
+    assert set(module.CALLS) == expected, module.CALLS
+
+
+def test_GW_017_same_name_callbacks(dependency_cases):
+    check_forms(check_named_callbacks, [
+        ("math_cmath", (dependency_cases, "callback_math", "callback_complex", {"math.sqrt", "cmath.sqrt"})),
+        ("cmath_math", (dependency_cases, "callback_complex", "callback_math", {"math.sqrt", "cmath.sqrt"})),
+    ])
+
+
+def test_GW_017_callback_controls(dependency_cases):
+    check_forms(check_named_callbacks, [
+        ("same", (dependency_cases, "callback_math", "callback_same", {"math.sqrt"})),
+        ("distinct", (dependency_cases, "callback_math", "callback_distinct", {"math.sqrt", "math.floor"})),
+    ])

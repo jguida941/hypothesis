@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 16,
+  "revision": 17,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Add registered regression cases for #18, #19 and #21-#24 using original reports retained on work/compare-001-native-qualification at 2dde40d0 and b09ce5ff. Reproduce remaining annotation and dependency cases in #22. Keep upstream 4667e406 and product f43fb15a unchanged; retain #16 evidence and #15 branch hold, including outstanding producer ZIP archival. Complete #17 measurements before production changes. #13 remains open for compatibility/API and upstream-sync qualification; #11 remains pending repair review.",
+  "next_action": "Review paired results for the newly registered #18, #19 and #21-#24 tests. Reproduce remaining annotation and dependency cases in #22. Keep upstream 4667e406 and the product tree at f43fb15a unchanged; retain original reports, #16 evidence, #15 branch hold and outstanding ZIP archival. Complete #17 measurements before production changes. #13 compatibility/API and upstream-sync qualification and #11 repair review remain open.",
   "next_issue": 11,
   "comparison_run": "47595499355"
 }

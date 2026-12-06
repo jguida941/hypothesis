@@ -79,5 +79,105 @@
     "issue": 13,
     "role": "control",
     "title": "User-selected property"
+  },
+  "test_GW_011_roundtrip_binding": {
+    "issue": 18,
+    "role": "defect",
+    "title": "Roundtrip result names preserve inputs"
+  },
+  "test_GW_011_roundtrip_controls": {
+    "issue": 18,
+    "role": "control",
+    "title": "Roundtrip valid and invalid controls"
+  },
+  "test_GW_011_idempotent_binding": {
+    "issue": 18,
+    "role": "defect",
+    "title": "Idempotence preserves result argument"
+  },
+  "test_GW_011_idempotent_control": {
+    "issue": 18,
+    "role": "control",
+    "title": "Idempotence configuration control"
+  },
+  "test_GW_011_equivalent_binding": {
+    "issue": 18,
+    "role": "defect",
+    "title": "Equivalence preserves original argument"
+  },
+  "test_GW_011_equivalent_control": {
+    "issue": 18,
+    "role": "control",
+    "title": "Equivalence common argument control"
+  },
+  "test_GW_011_exception_locals": {
+    "issue": 18,
+    "role": "defect",
+    "title": "Exception handler preserves argument bindings"
+  },
+  "test_GW_011_exception_local_controls": {
+    "issue": 18,
+    "role": "control",
+    "title": "Exception local binding controls"
+  },
+  "test_GW_012_module_shadow": {
+    "issue": 19,
+    "role": "defect",
+    "title": "Target module name shadowing"
+  },
+  "test_GW_012_module_control": {
+    "issue": 19,
+    "role": "control",
+    "title": "Target module invocation control"
+  },
+  "test_GW_012_global_shadow": {
+    "issue": 19,
+    "role": "defect",
+    "title": "Exception handling global name shadowing"
+  },
+  "test_GW_012_global_controls": {
+    "issue": 19,
+    "role": "control",
+    "title": "Exception global reference controls"
+  },
+  "test_GW_014_exact_exception_type": {
+    "issue": 21,
+    "role": "defect",
+    "title": "Exact exception type equivalence"
+  },
+  "test_GW_014_exception_controls": {
+    "issue": 21,
+    "role": "control",
+    "title": "Exception equivalence controls"
+  },
+  "test_GW_015_fractional_metadata": {
+    "issue": 22,
+    "role": "defect",
+    "title": "Fractional annotation metadata"
+  },
+  "test_GW_015_annotation_controls": {
+    "issue": 22,
+    "role": "control",
+    "title": "Annotation metadata controls"
+  },
+  "test_GW_016_nested_imports": {
+    "issue": 23,
+    "role": "defect",
+    "title": "Nested default imports"
+  },
+  "test_GW_016_import_controls": {
+    "issue": 23,
+    "role": "control",
+    "title": "Direct default and literal controls"
+  },
+  "test_GW_017_same_name_callbacks": {
+    "issue": 24,
+    "role": "defect",
+    "title": "Distinct callbacks with same name"
+  },
+  "test_GW_017_callback_controls": {
+    "issue": 24,
+    "role": "control",
+    "title": "Callback identity controls"
   }
 }
