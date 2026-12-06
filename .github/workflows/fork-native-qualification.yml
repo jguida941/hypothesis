@@ -140,8 +140,10 @@ jobs:
           cd "$root/baseline/hypothesis"
           result=0
           for side in baseline candidate; do
-            /usr/bin/time -f '%e' -o "$out/$side-common-native-seconds.txt" \
-              "$root/$side-env/bin/python" -bb -X dev -m pytest -n 2 \
+            venv="$root/$side-env"
+            test -x "$venv/bin/hypothesis" || exit 2
+            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" /usr/bin/time -f '%e' -o "$out/$side-common-native-seconds.txt" \
+              "$venv/bin/python" -bb -X dev -m pytest -n 2 \
               tests/ghostwriter/ tests/cover/test_functions.py tests/cover/test_reflection.py \
               tests/cover/test_lambda_formatting.py tests/cover/test_lambda_inlining.py \
               tests/cover/test_filtered_strategy.py tests/cover/test_custom_reprs.py \
@@ -160,8 +162,10 @@ jobs:
           out="$RUNNER_TEMP/evidence"
           test -x "$root/candidate-env/bin/python"
           cd "$root/candidate/hypothesis"
-          /usr/bin/time -f '%e' -o "$out/candidate-native-seconds.txt" \
-            "$root/candidate-env/bin/python" -bb -X dev -m pytest -n 2 \
+          venv="$root/candidate-env"
+          test -x "$venv/bin/hypothesis"
+          PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" /usr/bin/time -f '%e' -o "$out/candidate-native-seconds.txt" \
+            "$venv/bin/python" -bb -X dev -m pytest -n 2 \
             tests/ghostwriter/ tests/cover/test_functions.py tests/cover/test_reflection.py \
             tests/cover/test_lambda_formatting.py tests/cover/test_lambda_inlining.py \
             tests/cover/test_filtered_strategy.py tests/cover/test_custom_reprs.py \
