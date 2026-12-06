@@ -1582,3 +1582,162 @@ def check_bound_partial(style, module):
 
 def test_GW_021_partial_keyword_value(container_strategy_cases):
     check_forms(check_bound_partial, [("bound_keyword", (container_strategy_cases,))])
+
+
+@pytest.fixture
+def strategy_import_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_strategy_import_cases", '''\
+from dataclasses import dataclass
+from typing import NewType
+from hypothesis import strategies as st
+
+CALLS = []
+
+
+@dataclass(frozen=True)
+class Payload:
+    number: int
+
+
+def positive(value):
+    return value > 0
+
+
+def odd(value):
+    return value % 2 == 1
+
+
+def below_three(value):
+    return value < 3
+
+
+def record(name, value, valid):
+    CALLS.append({"name": name, "repr": repr(value)[:100], "matches": bool(valid)})
+    assert valid, (name, value)
+
+
+PlainFixed = NewType("PlainFixed", dict)
+PayloadFixed = NewType("PayloadFixed", dict)
+OptionalFixed = NewType("OptionalFixed", dict)
+PlainDict = NewType("PlainDict", dict)
+Optimized = NewType("Optimized", int)
+Retained = NewType("Retained", int)
+Combined = NewType("Combined", int)
+Sampled = NewType("Sampled", int)
+Just = NewType("Just", int)
+Mapped = NewType("Mapped", int)
+
+
+def plain_fixed(value: PlainFixed):
+    record("plain_fixed", value, type(value) is dict and set(value) == {"item"}
+           and type(value["item"]) is int)
+
+
+def payload_fixed(value: PayloadFixed):
+    record("payload_fixed", value, type(value) is dict and set(value) == {"item"}
+           and type(value["item"]) is Payload)
+
+
+def optional_fixed(value: OptionalFixed):
+    record("optional_fixed", value, type(value) is dict and "item" in value
+           and set(value) <= {"item", "extra"} and all(type(v) is int for v in value.values()))
+
+
+def plain_dict(value: PlainDict):
+    record("plain_dict", value, type(value) is dict and set(value) == {"item"}
+           and type(value["item"]) is int)
+
+
+def optimized(value: Optimized):
+    record("optimized", value, type(value) is int and positive(value))
+
+
+def retained(value: Retained):
+    record("retained", value, type(value) is int and odd(value))
+
+
+def combined(value: Combined):
+    record("combined", value, type(value) is int and positive(value) and odd(value))
+
+
+def sampled(value: Sampled):
+    record("sampled", value, type(value) is int and odd(value))
+
+
+def just(value: Just):
+    record("just", value, type(value) is int and odd(value))
+
+
+def named_map(value: Mapped):
+    record("named_map", value, type(value) is int and value in (0, 1))
+
+
+def tuple_payload(value: tuple[Payload, int]):
+    record("tuple_payload", value, type(value) is tuple and len(value) == 2
+           and type(value[0]) is Payload and type(value[1]) is int)
+
+
+def dict_payload_value(value: dict[str, Payload]):
+    record("dict_payload_value", value, type(value) is dict
+           and all(type(k) is str and type(v) is Payload for k, v in value.items()))
+
+
+def dict_payload_key(value: dict[Payload, int]):
+    record("dict_payload_key", value, type(value) is dict
+           and all(type(k) is Payload and type(v) is int for k, v in value.items()))
+
+
+def list_payload(value: list[Payload]):
+    record("list_payload", value, type(value) is list and all(type(x) is Payload for x in value))
+
+def register():
+    for type_, strategy in (
+        (PlainFixed, st.fixed_dictionaries({"item": st.integers()})),
+        (PayloadFixed, st.fixed_dictionaries({"item": st.builds(Payload, number=st.integers())})),
+        (OptionalFixed, st.fixed_dictionaries({"item": st.integers()}, optional={"extra": st.integers()})),
+        (PlainDict, st.dictionaries(st.just("item"), st.integers(), min_size=1, max_size=1)),
+        (Optimized, st.integers(-3, 3).filter(positive)),
+        (Retained, st.integers(-3, 3).filter(odd)),
+        (Combined, st.integers(-3, 3).filter(positive).filter(odd)),
+        (Sampled, st.sampled_from([1, 2, 3]).filter(odd)),
+        (Just, st.just(1).filter(odd)),
+        (Mapped, st.integers(-3, 3).map(positive).map(int)),
+    ):
+        st.register_type_strategy(type_, strategy)
+''')
+    with mock.patch.dict(_global_type_lookup):
+        module.register()
+        yield module
+    st.from_type.__clear_cache__()
+
+
+def import_strategy_cases(module, names):
+    return [(name, (module, name, False)) for name in names]
+
+
+def test_GW_023_plain_optional_fixed(strategy_import_cases):
+    check_forms(check_container_strategy, import_strategy_cases(strategy_import_cases, (
+        "plain_fixed", "optional_fixed",
+    )))
+
+
+def test_GW_023_dictionary_control(strategy_import_cases):
+    check_forms(check_container_strategy,
+                import_strategy_cases(strategy_import_cases, ("plain_dict",)))
+
+
+def test_GW_024_combined_predicates(strategy_import_cases):
+    check_forms(check_container_strategy,
+                import_strategy_cases(strategy_import_cases, ("combined",)))
+
+
+def test_GW_024_retained_predicate_control(strategy_import_cases):
+    check_forms(check_container_strategy,
+                import_strategy_cases(strategy_import_cases, ("retained", "named_map")))
+
+
+def test_GW_025_retained_sampled_predicates(strategy_import_cases):
+    check_forms(check_container_strategy,
+                import_strategy_cases(strategy_import_cases, ("sampled", "just")))

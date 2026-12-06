@@ -310,5 +310,30 @@
     "issue": 28,
     "role": "defect",
     "title": "Partial bound keyword dependency"
+  },
+  "test_GW_023_plain_optional_fixed": {
+    "issue": 30,
+    "role": "defect",
+    "title": "Plain and optional fixed dictionaries"
+  },
+  "test_GW_023_dictionary_control": {
+    "issue": 30,
+    "role": "control",
+    "title": "Ordinary dictionary control"
+  },
+  "test_GW_024_combined_predicates": {
+    "issue": 31,
+    "role": "defect",
+    "title": "Combined optimized and retained predicates"
+  },
+  "test_GW_024_retained_predicate_control": {
+    "issue": 31,
+    "role": "control",
+    "title": "Retained predicate and mapped controls"
+  },
+  "test_GW_025_retained_sampled_predicates": {
+    "issue": 32,
+    "role": "defect",
+    "title": "Sampled and just filter dependencies"
   }
 }
