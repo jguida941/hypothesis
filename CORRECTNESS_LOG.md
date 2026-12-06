@@ -7,21 +7,21 @@ Open the CI run summary for the comparison table. GitHub Actions and retained
 original reports own observed outcomes. The issues own acceptance decisions.
 This page indexes a selected historical evidence record, not the current branch.
 
-Selected evidence: [run 47616701638](https://github.com/jguida941/hypothesis/actions/runs/47616701638)
+Selected evidence: [run 47617589790](https://github.com/jguida941/hypothesis/actions/runs/47617589790)
 Baseline: [`4667e406`](https://github.com/jguida941/hypothesis/commit/4667e406e2370db04d307f569294e02ed985a59b)
-Candidate: [`b3da89ef`](https://github.com/jguida941/hypothesis/commit/b3da89ef3608abbc00ea50445e372dea857c7382)
-Suite SHA-256: `29a6e20e8a8466e161d72643ac1da55156bb99c7cb394c40311393332fa83cf9`
+Candidate: [`9209a2b0`](https://github.com/jguida941/hypothesis/commit/9209a2b01d42f558f8c94050c18cb720c396f116)
+Suite SHA-256: `002203925d2abfa65c0a204ee2386153e7c1d02f54b7bdc1a942707fa5432b9f`
 
 | Interpreter | CI job | Retained original report |
 | --- | --- | --- |
-| 3.12 | [job](https://github.com/jguida941/hypothesis/actions/runs/47616701638/job/145978403489) | [report](fork_checks/records/comparisons/47616701638/python-3.12.json) |
-| 3.14 | [job](https://github.com/jguida941/hypothesis/actions/runs/47616701638/job/145978403454) | [report](fork_checks/records/comparisons/47616701638/python-3.14.json) |
+| 3.12 | [job](https://github.com/jguida941/hypothesis/actions/runs/47617589790/job/145981209837) | [report](fork_checks/records/comparisons/47617589790/python-3.12.json) |
+| 3.14 | [job](https://github.com/jguida941/hypothesis/actions/runs/47617589790/job/145981209774) | [report](fork_checks/records/comparisons/47617589790/python-3.14.json) |
 
 ## Reproduce this checkpoint
 
 ```sh
-git checkout --detach b3da89ef3608abbc00ea50445e372dea857c7382
-python fork_checks/compare.py --baseline 4667e406e2370db04d307f569294e02ed985a59b --candidate b3da89ef3608abbc00ea50445e372dea857c7382 --output ../comparison
+git checkout --detach 9209a2b01d42f558f8c94050c18cb720c396f116
+python fork_checks/compare.py --baseline 4667e406e2370db04d307f569294e02ed985a59b --candidate 9209a2b01d42f558f8c94050c18cb720c396f116 --output ../comparison
 ```
 
 Repeat with separate output directories on the recorded interpreters.

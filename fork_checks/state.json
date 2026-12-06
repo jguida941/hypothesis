@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 23,
+  "revision": 24,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Review paired results for #28-#31 added cases. Confirm fixed-dictionary traceback and optimized versus retained filter dependencies. Preserve original archives, separate Python 3.15 Base64 case, frozen upstream/product, and #15 branch hold. Complete #17 measurements before production changes; #13 and #11 remain open.",
+  "next_action": "Register additional #30-#32 filter and fixed-dictionary cases from run 47617701915. Check remaining strategy constructor and dependency paths. Preserve the Python 3.15 Base64 case, original evidence at 3233c055 and #15 branch hold; upstream 4667e406 and product f43fb15a remain unchanged. Complete #17 measurements before production changes; #13 and #11 remain open.",
   "next_issue": 11,
-  "comparison_run": "47616701638"
+  "comparison_run": "47617589790"
 }
