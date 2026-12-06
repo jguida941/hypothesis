@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "run": "47611150465",
+  "baseline": "4667e406e2370db04d307f569294e02ed985a59b",
+  "candidate": "f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf",
+  "probe_commit": "ea1442e635a8d9863582d6824775fd328c32fd2c",
+  "probe_git_blob": "1f10e9ece56e6a8873acad1a8c2d24d559f63ba5",
+  "scope": "Observation reports, not the registered comparison receipt. Individual report bytes verified against downloaded producer ZIP; full original ZIP archives still require repository custody.",
+  "jobs": [
+    {
+      "python": "3.12",
+      "job": "145960887859",
+      "producer_artifact": "15971347122",
+      "zip_sha256": "645a40e29ee2f4a3518d443a73e906c4aa974e9e3062f8175c810af11b2574c4",
+      "zip_bytes": 14060,
+      "reports": [
+        {
+          "side": "baseline",
+          "file": "fork_checks/records/native-archives/47611150465/python-3.12/baseline-observation.json",
+          "git_blob": "797128351a62b6c053ce5f67271f7058eb8680a6",
+          "sha256": "9d9c11189d501ce2ab2650fe3186ef0a709f0595819d118ad198dbf8c1dde79e",
+          "bytes": 27543,
+          "rows": 42
+        },
+        {
+          "side": "candidate",
+          "file": "fork_checks/records/native-archives/47611150465/python-3.12/candidate-observation.json",
+          "git_blob": "920b5a11e11fba69a6a0dae2d11ad413abfebe73",
+          "sha256": "428a43b699fa89e807043a49b9f035a3b334e9de688cafef48887688d2bcebb7",
+          "bytes": 27545,
+          "rows": 42
+        }
+      ]
+    },
+    {
+      "python": "3.14",
+      "job": "145960887748",
+      "producer_artifact": "15971202712",
+      "zip_sha256": "f38f10e8eadd643808451cc1afe9b71b5b7591a930c852aa1c0a091525835f5c",
+      "zip_bytes": 14060,
+      "reports": [
+        {
+          "side": "baseline",
+          "file": "fork_checks/records/native-archives/47611150465/python-3.14/baseline-observation.json",
+          "git_blob": "3a537784739f5cd7de320ed8303e6d96627acecc",
+          "sha256": "c7f6ef9ca88f32547d72e3c4e1ad0132df1f9a8446792e8fae659c4f50e55f3b",
+          "bytes": 27543,
+          "rows": 42
+        },
+        {
+          "side": "candidate",
+          "file": "fork_checks/records/native-archives/47611150465/python-3.14/candidate-observation.json",
+          "git_blob": "b6f13311fefc884a7dc04d7a12f0514eb990e3f1",
+          "sha256": "4d1b34022ea4a0757939367f3f02c39628924c081a048a3f05379bf20e0924eb",
+          "bytes": 27545,
+          "rows": 42
+        }
+      ]
+    }
+  ]
+}

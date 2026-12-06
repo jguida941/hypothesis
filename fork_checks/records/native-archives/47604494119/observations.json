@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "run": "47604494119",
+  "baseline": "4667e406e2370db04d307f569294e02ed985a59b",
+  "candidate": "f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf",
+  "probe_commit": "e72fb16e9aa964923af3b34e146d4d1a0d3eccb5",
+  "probe_git_blob": "ced321373b4ebe153bf1726251351d7184567e4f",
+  "scope": "Observation reports, not the registered comparison receipt. Individual report bytes verified against downloaded producer ZIP; full original ZIP archives still require repository custody.",
+  "jobs": [
+    {
+      "python": "3.14",
+      "job": "145939908051",
+      "producer_artifact": "15968965126",
+      "zip_sha256": "440cd161e2217a7902e95e90a02c5d79278cca7cba1d81d46a276579b8c53711",
+      "zip_bytes": 13553,
+      "reports": [
+        {
+          "side": "baseline",
+          "file": "fork_checks/records/native-archives/47604494119/python-3.14/baseline-observation.json",
+          "git_blob": "571670bad3e2151e75a7a68b0403c91c85ba08a8",
+          "sha256": "6ef7ac1ba3b9b9b86abb202c0240d46ab774ee8b011896988836df26ef9b2370",
+          "bytes": 16752,
+          "rows": 19
+        },
+        {
+          "side": "candidate",
+          "file": "fork_checks/records/native-archives/47604494119/python-3.14/candidate-observation.json",
+          "git_blob": "9ca1bd4814b30183cbd06ef13ce4524c446a6a7b",
+          "sha256": "81c158f460f31b4508e65a0d06595954ea2645378026720ee91c9a7839176299",
+          "bytes": 16956,
+          "rows": 19
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "python": "3.14.10 (main, Oct 26 2026, 14:17:03) [GCC 15.2.0]",
+  "hypothesis_file": "/home/runner/work/_temp/seed-probe/candidate-env/lib/python3.14/site-packages/hypothesis/__init__.py",
+  "ghostwriter_file": "/home/runner/work/_temp/seed-probe/candidate-env/lib/python3.14/site-packages/hypothesis/extra/ghostwriter.py",
+  "hypothesis_version": "6.170.29",
+  "fixture_file": "/home/runner/work/_temp/seed-probe/ghostwriter_seed_probe.py",
+  "operand_reprs": {
+    "binary_collision": [
+      "just(lambda flag: fractions if flag else None)",
+      "just(lambda flag: fractions if flag else None)"
+    ],
+    "binary_control": [
+      "just(lambda flag: fractions if flag else None)",
+      "just(lambda flag: fractions if flag else False)"
+    ]
+  },
+  "rows": [
+    {
+      "name": "roundtrip_valid_collision_pytest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(encoded=st.text(), value0=st.just(2))\ndef test_roundtrip_encode_value0_decode_number(\n    encoded: str, value0: typing.Literal[2]\n) -> None:\n    value0 = ghostwriter_seed_probe.encode_value0(value0=value0)\n    value1 = ghostwriter_seed_probe.decode_number(encoded=value0)\n    assert value0 == value1, (value0, value1)\n",
+      "status": "EXCEPTION",
+      "exception": "AssertionError",
+      "message": "('2', 2)",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_valid_control_pytest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(encoded=st.text(), number=st.just(2))\ndef test_roundtrip_encode_number_decode_number(\n    encoded: str, number: typing.Literal[2]\n) -> None:\n    value0 = ghostwriter_seed_probe.encode_number(number=number)\n    value1 = ghostwriter_seed_probe.decode_number(encoded=value0)\n    assert number == value1, (number, value1)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_invalid_collision_pytest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(number=st.integers(), value1=st.just(2))\ndef test_roundtrip_bad_value1_identity_int(\n    number: int, value1: typing.Literal[2]\n) -> None:\n    value0 = ghostwriter_seed_probe.bad_value1(value1=value1)\n    value1 = ghostwriter_seed_probe.identity_int(number=value0)\n    assert value1 == value1, (value1, value1)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_invalid_control_pytest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(number=st.one_of(st.just(2), st.integers()))\ndef test_roundtrip_bad_number_identity_int(\n    number: typing.Union[int, typing.Literal[2]],\n) -> None:\n    value0 = ghostwriter_seed_probe.bad_number(number=number)\n    value1 = ghostwriter_seed_probe.identity_int(number=value0)\n    assert number == value1, (number, value1)\n",
+      "status": "EXCEPTION",
+      "exception": "AssertionError",
+      "message": "(2, 3)",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_valid_collision_unittest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nimport unittest\nfrom hypothesis import given, strategies as st\n\n\nclass TestRoundtripEncode_Value0Decode_Number(unittest.TestCase):\n\n    @given(encoded=st.text(), value0=st.just(2))\n    def test_roundtrip_encode_value0_decode_number(\n        self, encoded: str, value0: typing.Literal[2]\n    ) -> None:\n        value0 = ghostwriter_seed_probe.encode_value0(value0=value0)\n        value1 = ghostwriter_seed_probe.decode_number(encoded=value0)\n        self.assertEqual(value0, value1)\n",
+      "status": "EXCEPTION",
+      "exception": "AssertionError",
+      "message": "'2' != 2",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_valid_control_unittest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nimport unittest\nfrom hypothesis import given, strategies as st\n\n\nclass TestRoundtripEncode_NumberDecode_Number(unittest.TestCase):\n\n    @given(encoded=st.text(), number=st.just(2))\n    def test_roundtrip_encode_number_decode_number(\n        self, encoded: str, number: typing.Literal[2]\n    ) -> None:\n        value0 = ghostwriter_seed_probe.encode_number(number=number)\n        value1 = ghostwriter_seed_probe.decode_number(encoded=value0)\n        self.assertEqual(number, value1)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_invalid_collision_unittest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nimport unittest\nfrom hypothesis import given, strategies as st\n\n\nclass TestRoundtripBad_Value1Identity_Int(unittest.TestCase):\n\n    @given(number=st.integers(), value1=st.just(2))\n    def test_roundtrip_bad_value1_identity_int(\n        self, number: int, value1: typing.Literal[2]\n    ) -> None:\n        value0 = ghostwriter_seed_probe.bad_value1(value1=value1)\n        value1 = ghostwriter_seed_probe.identity_int(number=value0)\n        self.assertEqual(value1, value1)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": []
+    },
+    {
+      "name": "roundtrip_invalid_control_unittest",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nimport unittest\nfrom hypothesis import given, strategies as st\n\n\nclass TestRoundtripBad_NumberIdentity_Int(unittest.TestCase):\n\n    @given(number=st.one_of(st.just(2), st.integers()))\n    def test_roundtrip_bad_number_identity_int(\n        self, number: typing.Union[int, typing.Literal[2]]\n    ) -> None:\n        value0 = ghostwriter_seed_probe.bad_number(number=number)\n        value1 = ghostwriter_seed_probe.identity_int(number=value0)\n        self.assertEqual(number, value1)\n",
+      "status": "EXCEPTION",
+      "exception": "AssertionError",
+      "message": "2 != 3",
+      "calls": []
+    },
+    {
+      "name": "idempotent_collision",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(x=st.just(2), result=st.just(7))\ndef test_idempotent_stable_result(\n    x: typing.Literal[2], result: typing.Literal[7]\n) -> None:\n    result = ghostwriter_seed_probe.stable_result(x=x, result=result)\n    repeat = ghostwriter_seed_probe.stable_result(x=result, result=result)\n    assert result == repeat, (result, repeat)\n",
+      "status": "EXCEPTION",
+      "exception": "AssertionError",
+      "message": "('configuration changed', 2)",
+      "calls": []
+    },
+    {
+      "name": "idempotent_control",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(x=st.just(2), config=st.just(7))\ndef test_idempotent_stable_config(\n    x: typing.Literal[2], config: typing.Literal[7]\n) -> None:\n    result = ghostwriter_seed_probe.stable_config(x=x, config=config)\n    repeat = ghostwriter_seed_probe.stable_config(x=result, config=config)\n    assert result == repeat, (result, repeat)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": []
+    },
+    {
+      "name": "equivalent_collision",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(result_equiv_first=st.just(2))\ndef test_equivalent_equiv_first_equiv_second(\n    result_equiv_first: typing.Literal[2],\n) -> None:\n    result_equiv_first = ghostwriter_seed_probe.equiv_first(\n        result_equiv_first=result_equiv_first\n    )\n    result_equiv_second = ghostwriter_seed_probe.equiv_second(\n        result_equiv_first=result_equiv_first\n    )\n    assert result_equiv_first == result_equiv_second, (\n        result_equiv_first,\n        result_equiv_second,\n    )\n",
+      "status": "EXCEPTION",
+      "exception": "AssertionError",
+      "message": "(3, 4)",
+      "calls": [
+        [
+          "first",
+          2
+        ],
+        [
+          "second",
+          3
+        ]
+      ]
+    },
+    {
+      "name": "equivalent_control",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(number=st.just(2))\ndef test_equivalent_equiv_first_control_equiv_second_control(\n    number: typing.Literal[2],\n) -> None:\n    result_equiv_first_control = ghostwriter_seed_probe.equiv_first_control(\n        number=number\n    )\n    result_equiv_second_control = ghostwriter_seed_probe.equiv_second_control(\n        number=number\n    )\n    assert result_equiv_first_control == result_equiv_second_control, (\n        result_equiv_first_control,\n        result_equiv_second_control,\n    )\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": [
+        [
+          "first",
+          2
+        ],
+        [
+          "second",
+          2
+        ]
+      ]
+    },
+    {
+      "name": "module_collision",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(ghostwriter_seed_probe=st.just(1))\ndef test_fuzz_module_collision(ghostwriter_seed_probe: typing.Literal[1]) -> None:\n    ghostwriter_seed_probe.module_collision(\n        ghostwriter_seed_probe=ghostwriter_seed_probe\n    )\n",
+      "status": "EXCEPTION",
+      "exception": "AttributeError",
+      "message": "'int' object has no attribute 'module_collision'",
+      "calls": []
+    },
+    {
+      "name": "module_control",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nimport typing\nfrom hypothesis import given, strategies as st\n\n\n@given(number=st.just(1))\ndef test_fuzz_module_control(number: typing.Literal[1]) -> None:\n    ghostwriter_seed_probe.module_control(number=number)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": [
+        [
+          "target",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "binary_collision",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport fractions\nimport ghostwriter_seed_probe\nfrom hypothesis import given, strategies as st\n\nbinary_collision_operands = st.just(lambda flag: fractions if flag else None)\n\n\n@given(marker=st.fractions(), a=binary_collision_operands, b=binary_collision_operands)\ndef test_commutative_binary_operation_binary_collision(\n    marker: fractions.Fraction, a, b\n) -> None:\n    left = ghostwriter_seed_probe.binary_collision(a=a, b=b, marker=marker)\n    right = ghostwriter_seed_probe.binary_collision(a=b, b=a, marker=marker)\n    assert left == right, (left, right)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": [
+        [
+          "operands",
+          "module",
+          "module"
+        ]
+      ]
+    },
+    {
+      "name": "binary_control",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport fractions\nimport ghostwriter_seed_probe\nfrom hypothesis import given, strategies as st\n\nbinary_control_operands = st.one_of(\n    st.just(lambda flag: fractions if flag else None),\n    st.just(lambda flag: st.fractions if flag else False),\n)\n\n\n@given(marker=st.fractions(), a=binary_control_operands, b=binary_control_operands)\ndef test_commutative_binary_operation_binary_control(\n    marker: fractions.Fraction, a, b\n) -> None:\n    left = ghostwriter_seed_probe.binary_control(a=a, b=b, marker=marker)\n    right = ghostwriter_seed_probe.binary_control(a=b, b=a, marker=marker)\n    assert left == right, (left, right)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": [
+        [
+          "operands",
+          "module",
+          "module"
+        ],
+        [
+          "operands",
+          "module",
+          "strategy"
+        ],
+        [
+          "operands",
+          "strategy",
+          "module"
+        ],
+        [
+          "operands",
+          "strategy",
+          "strategy"
+        ]
+      ]
+    },
+    {
+      "name": "direct_callbacks",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport fractions\nimport ghostwriter_seed_probe\nfrom hypothesis import given, strategies as st\n\n\n@given(\n    a=st.just(lambda flag: fractions if flag else None),\n    b=st.just(lambda flag: st.fractions if flag else None),\n    marker=st.fractions(),\n)\ndef test_fuzz_direct_callbacks(a, b, marker: fractions.Fraction) -> None:\n    ghostwriter_seed_probe.direct_callbacks(a=a, b=b, marker=marker)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": [
+        [
+          "direct",
+          "module",
+          "strategy"
+        ]
+      ]
+    },
+    {
+      "name": "nested_callbacks",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport fractions\nimport ghostwriter_seed_probe\nfrom hypothesis import given, strategies as st\n\n# TODO: replace st.nothing() with an appropriate strategy\n\n\n@given(callbacks=st.nothing(), marker=st.fractions())\ndef test_fuzz_nested_callbacks(callbacks, marker: fractions.Fraction) -> None:\n    ghostwriter_seed_probe.nested_callbacks(callbacks=callbacks, marker=marker)\n",
+      "status": "EXCEPTION",
+      "exception": "Unsatisfiable",
+      "message": "Cannot generate test cases from empty strategy: callbacks=nothing()",
+      "calls": []
+    },
+    {
+      "name": "literal_list",
+      "stage": "execute",
+      "source": "# This test code was written by the `hypothesis.extra.ghostwriter` module\n# and is provided under the Creative Commons Zero public domain dedication.\n\nimport ghostwriter_seed_probe\nfrom hypothesis import given, strategies as st\n\n\n@given(callbacks=st.just([1, 2]))\ndef test_fuzz_literal_list(callbacks):\n    ghostwriter_seed_probe.literal_list(callbacks=callbacks)\n",
+      "test_count": 1,
+      "status": "PASS",
+      "calls": [
+        [
+          "literal_list",
+          1,
+          2
+        ]
+      ]
+    }
+  ]
+}
