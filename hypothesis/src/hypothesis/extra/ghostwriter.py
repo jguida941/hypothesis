@@ -110,7 +110,6 @@ from hypothesis.internal.reflection import (
     get_pretty_function_description,
     get_signature,
     is_mock,
-    leaf_descriptions,
     nicerepr,
 )
 from hypothesis.internal.validation import check_type
@@ -960,8 +959,10 @@ def _structure(strategy):
             return f"[{body}]" if type(value) is list else f"{{{body}}}"
         return _leaf(leaves, value)
 
-    with leaf_descriptions(describe):
-        return imports, repr(strategy), leaves
+    def show(part, default):
+        return describe(part) or default(part)
+
+    return imports, strategy._repr_with(show), leaves
 
 
 def _valid_syntax_repr(strategy, *, qualified=False, references=None, unwritten=None):

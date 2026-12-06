@@ -19,7 +19,6 @@ from hypothesis.internal.conjecture.data import ConjectureData
 from hypothesis.internal.reflection import (
     convert_keyword_arguments,
     convert_positional_arguments,
-    describing_leaves,
     get_pretty_function_description,
     repr_call,
 )
@@ -30,6 +29,7 @@ from hypothesis.strategies._internal.strategies import (
     SearchStrategy,
     _filter_location_override,
     current_filter_call_site,
+    stored_repr,
 )
 from hypothesis.utils.threading import ThreadLocal
 
@@ -97,7 +97,6 @@ class LazyStrategy(SearchStrategy[Ex]):
     ):
         super().__init__()
         self.__wrapped_strategy: SearchStrategy[Ex] | None = None
-        self.__representation: str | None = None
         self.__force_repr = force_repr
         self.function = function
         self.__args = args
@@ -166,19 +165,15 @@ class LazyStrategy(SearchStrategy[Ex]):
         assert isinstance(w, SearchStrategy), f"{self!r} returned non-strategy {w!r}"
         w.validate()
 
-    def __repr__(self) -> str:
-        describing = describing_leaves()
-        if self.__representation is None or describing:
-            representation = self.__call_repr() + "".join(
-                f".{method}({get_pretty_function_description(fn)})"
-                for method, fn, _ in self._transformations
-            )
-            if describing:
-                return representation
-            self.__representation = representation
-        return self.__representation
+    __repr__ = stored_repr
 
-    def __call_repr(self) -> str:
+    def _repr_with(self, show):
+        return self.__call_repr(show) + "".join(
+            f".{method}({show(fn, get_pretty_function_description)})"
+            for method, fn, _ in self._transformations
+        )
+
+    def __call_repr(self, show) -> str:
         if self.__force_repr is not None:
             return self.__force_repr
         sig = signature(self.function)
@@ -196,7 +191,9 @@ class LazyStrategy(SearchStrategy[Ex]):
             for k, v in _kwargs.items()
             if k not in sig.parameters or v is not sig.parameters[k].default
         }
-        return repr_call(self.function, _args, kwargs_for_repr, reorder=False)
+        return repr_call(
+            self.function, _args, kwargs_for_repr, reorder=False, show=show
+        )
 
     def do_draw(self, data: ConjectureData) -> Ex:
         return data.draw(self.wrapped_strategy)

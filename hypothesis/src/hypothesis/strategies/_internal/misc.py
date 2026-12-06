@@ -15,7 +15,10 @@ from hypothesis.errors import CannotInvert
 from hypothesis.internal.conjecture.choice import ChoiceT
 from hypothesis.internal.conjecture.data import ConjectureData
 from hypothesis.internal.conjecture.junkdrawer import equal_values
-from hypothesis.internal.reflection import get_pretty_function_description
+from hypothesis.internal.reflection import (
+    get_pretty_function_description,
+    show_as_usual,
+)
 from hypothesis.strategies._internal.strategies import (
     Ex,
     RecurT,
@@ -46,13 +49,16 @@ class JustStrategy(SampledFromStrategy[Ex]):
         return self.elements[0]
 
     def __repr__(self) -> str:
+        return self._repr_with(show_as_usual)
+
+    def _repr_with(self, show):
+        rep = get_pretty_function_description
         suffix = "".join(
-            f".{name}({get_pretty_function_description(f)})"
-            for name, f, _ in self._transformations
+            f".{name}({show(f, rep)})" for name, f, _ in self._transformations
         )
         if self.value is None:
             return "none()" + suffix
-        return f"just({get_pretty_function_description(self.value)}){suffix}"
+        return f"just({show(self.value, rep)}){suffix}"
 
     def calc_is_cacheable(self, recur: RecurT) -> bool:
         return is_hashable(self.value)

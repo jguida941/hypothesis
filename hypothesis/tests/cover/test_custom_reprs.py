@@ -16,7 +16,6 @@ import re
 import pytest
 
 from hypothesis import Phase, given, settings, strategies as st
-from hypothesis.internal.reflection import leaf_descriptions
 from hypothesis.strategies._internal.lazy import unwrap_strategies
 
 
@@ -296,8 +295,12 @@ def named(value):
     return [value]
 
 
-def describe_named(value):
-    return "LEAF" if value is named else None
+def show_named(part, default):
+    if part is named:
+        return "LEAF"
+    if isinstance(part, st.SearchStrategy):
+        return part._repr_with(show_named)
+    return default(part)
 
 
 @pytest.mark.parametrize(
@@ -310,19 +313,19 @@ def describe_named(value):
         lambda: st.recursive(st.integers(), named),
         lambda: st.sampled_from([named, 1]),
         lambda: st.sampled_from([1, 2]).map(named),
+        lambda: st.just(named).map(named),
         lambda: st.builds(named, st.just(named), key=st.lists(st.just(named))),
         lambda: st.sampled_from(re.RegexFlag).map(named),
     ],
 )
 @pytest.mark.parametrize("printed_first", [True, False])
-def test_leaf_descriptions_are_used_and_never_cached(make, printed_first):
+def test_parts_shown_by_the_caller_are_never_stored(make, printed_first):
     usual = repr(make())
     assert "named" in usual
     strategy = make()
     if printed_first:
         assert repr(strategy) == usual
-    with leaf_descriptions(describe_named):
-        assert repr(strategy) == usual.replace("named", "LEAF")
+    assert strategy._repr_with(show_named) == usual.replace("named", "LEAF")
     assert repr(strategy) == usual
 
 
@@ -347,19 +350,27 @@ def test_leaf_descriptions_are_used_and_never_cached(make, printed_first):
         lambda inner: st.functions(like=named, returns=inner),
     ],
 )
-def test_leaf_descriptions_are_asked_about_a_child_strategy(parent):
-    # Every strategy which prints a child must offer it to the callback; one
-    # which printed it with plain repr() would hide the child's own parts.
+def test_a_child_strategy_is_a_part(parent):
+    # The caller decides whether to go into a child, so it must be offered whole.
     inner = st.integers() | st.none()
     strategy = parent(inner)
     usual = repr(strategy)
     assert "one_of(integers(), none())" in usual
-    with leaf_descriptions(lambda value: "INNER" if value is inner else None):
-        assert repr(strategy) == usual.replace("one_of(integers(), none())", "INNER")
+
+    def show(part, default):
+        return "INNER" if part is inner else default(part)
+
+    shown = strategy._repr_with(show)
+    assert shown == usual.replace("one_of(integers(), none())", "INNER")
     assert repr(strategy) == usual
 
 
-def test_leaf_descriptions_end_with_their_block():
-    with pytest.raises(ZeroDivisionError), leaf_descriptions(lambda value: 1 / 0):
-        repr(st.integers().map(named))
-    assert repr(st.integers().map(named)) == "integers().map(named)"
+class PrintsItself(st.SearchStrategy):
+    def __repr__(self):
+        return "prints_itself(named)"
+
+
+def test_a_strategy_which_names_no_parts_is_printed_whole():
+    assert PrintsItself()._repr_with(show_named) == "prints_itself(named)"
+    shown = st.lists(PrintsItself())._repr_with(show_named)
+    assert shown == "lists(prints_itself(named))"

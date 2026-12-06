@@ -54,10 +54,9 @@ from hypothesis.internal.conjecture.utils import (
 from hypothesis.internal.coverage import check_function
 from hypothesis.internal.escalation import is_hypothesis_file
 from hypothesis.internal.reflection import (
-    cached_repr,
     get_pretty_function_description,
     is_identity_function,
-    nicerepr,
+    show_as_usual,
 )
 from hypothesis.strategies._internal.utils import defines_strategy
 from hypothesis.utils.conventions import UniqueIdentifier, not_set
@@ -273,6 +272,7 @@ class SearchStrategy(Generic[Ex]):
     # in init instead of a classvar. I'm not sure why, init should be safe. But
     # this works so I'm not looking into it further atm.
     __label: int | UniqueIdentifier | None = None
+    _cached_repr: str | None = None
 
     def __init__(self) -> None:
         self.validate_called: dict[int, bool] = {}
@@ -418,6 +418,14 @@ class SearchStrategy(Generic[Ex]):
         example_generating_inner_function()
         shuffle(self.__examples)
         return self.__examples.pop()
+
+    def _repr_with(self, show: Callable[[Any, Callable[[Any], str]], str]) -> str:
+        """Return the repr of this strategy, with ``show(part, default)`` giving
+        the text of each part which the strategy itself prints.
+
+        A strategy which does not say what its parts are is printed whole.
+        """
+        return repr(self)
 
     def map(self, pack: Callable[[Ex], T]) -> "SearchStrategy[T]":
         """Returns a new strategy which generates a value from this one, and
@@ -630,6 +638,13 @@ def is_hashable(value: object) -> bool:
     return _is_hashable(value)[0]
 
 
+def stored_repr(self: SearchStrategy) -> str:
+    """The ``__repr__`` of a strategy which prints its parts in ``_repr_with``."""
+    if self._cached_repr is None:
+        self._cached_repr = self._repr_with(show_as_usual)
+    return self._cached_repr
+
+
 class SampledFromStrategy(SearchStrategy[Ex]):
     """A strategy which samples from a set of elements. This is essentially
     equivalent to using a OneOfStrategy over Just strategies but may be more
@@ -684,21 +699,21 @@ class SampledFromStrategy(SearchStrategy[Ex]):
             ),
         )
 
-    @cached_repr
-    def __repr__(self):
+    __repr__ = stored_repr
+
+    def _repr_with(self, show):
         rep = get_pretty_function_description
         elements_s = (
-            ", ".join(rep(v) for v in self.elements[:512]) + ", ..."
+            ", ".join(show(v, rep) for v in self.elements[:512]) + ", ..."
             if len(self.elements) > 512
-            else ", ".join(rep(v) for v in self.elements)
+            else ", ".join(show(v, rep) for v in self.elements)
         )
         braces = self.force_repr_braces or ("(", ")")
         instance_s = (
             self.force_repr or f"sampled_from({braces[0]}{elements_s}{braces[1]})"
         )
         transforms_s = "".join(
-            f".{name}({get_pretty_function_description(f)})"
-            for name, f, _ in self._transformations
+            f".{name}({show(f, rep)})" for name, f, _ in self._transformations
         )
         return instance_s + transforms_s
 
@@ -1020,7 +1035,12 @@ class OneOfStrategy(SearchStrategy[Ex]):
         return best
 
     def __repr__(self) -> str:
-        return "one_of({})".format(", ".join(map(nicerepr, self.original_strategies)))
+        return self._repr_with(show_as_usual)
+
+    def _repr_with(self, show):
+        return "one_of({})".format(
+            ", ".join(show(s, repr) for s in self.original_strategies)
+        )
 
     def do_validate(self) -> None:
         for e in self.element_strategies:
@@ -1171,9 +1191,11 @@ class MappedStrategy(SearchStrategy[MappedTo], Generic[MappedFrom, MappedTo]):
     def calc_is_cacheable(self, recur: RecurT) -> bool:
         return recur(self.mapped_strategy)
 
-    @cached_repr
-    def __repr__(self) -> str:
-        return f"{nicerepr(self.mapped_strategy)}.map({get_pretty_function_description(self.pack)})"
+    __repr__ = stored_repr
+
+    def _repr_with(self, show):
+        pack = show(self.pack, get_pretty_function_description)
+        return f"{show(self.mapped_strategy, repr)}.map({pack})"
 
     def do_validate(self) -> None:
         self.mapped_strategy.validate()
@@ -1338,10 +1360,11 @@ class FilteredStrategy(SearchStrategy[Ex]):
     def calc_is_cacheable(self, recur: RecurT) -> bool:
         return recur(self.filtered_strategy)
 
-    @cached_repr
-    def __repr__(self) -> str:
-        return nicerepr(self.filtered_strategy) + "".join(
-            f".filter({get_pretty_function_description(cond)})"
+    __repr__ = stored_repr
+
+    def _repr_with(self, show):
+        return show(self.filtered_strategy, repr) + "".join(
+            f".filter({show(cond, get_pretty_function_description)})"
             for cond in self.flat_conditions
         )
 

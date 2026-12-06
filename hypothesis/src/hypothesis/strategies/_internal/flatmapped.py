@@ -16,15 +16,12 @@ from hypothesis.internal.conjecture.utils import (
     calc_label_from_callable,
     combine_labels,
 )
-from hypothesis.internal.reflection import (
-    cached_repr,
-    get_pretty_function_description,
-    nicerepr,
-)
+from hypothesis.internal.reflection import get_pretty_function_description
 from hypothesis.strategies._internal.strategies import (
     RecurT,
     SearchStrategy,
     check_strategy,
+    stored_repr,
 )
 
 MappedFrom = TypeVar("MappedFrom")
@@ -51,9 +48,11 @@ class FlatMapStrategy(SearchStrategy[MappedTo], Generic[MappedFrom, MappedTo]):
             calc_label_from_callable(self.expand),
         )
 
-    @cached_repr
-    def __repr__(self) -> str:
-        return f"{nicerepr(self.base)}.flatmap({get_pretty_function_description(self.expand)})"
+    __repr__ = stored_repr
+
+    def _repr_with(self, show):
+        expand = show(self.expand, get_pretty_function_description)
+        return f"{show(self.base, repr)}.flatmap({expand})"
 
     def do_draw(self, data: ConjectureData) -> MappedTo:
         base = data.draw(self.base)
