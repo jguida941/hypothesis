@@ -1,4 +1,4 @@
-name: Ghostwriter exception equivalence observations
+name: Ghostwriter annotation observations
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -34,12 +34,12 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/seed-probe"
           mkdir -p "$root/evidence"
-          cp fork_checks/probes/ghostwriter_exception_probe.py "$root/"
-          cp "$root/ghostwriter_exception_probe.py" "$root/evidence/"
+          cp fork_checks/probes/ghostwriter_annotation_probe.py "$root/"
+          cp "$root/ghostwriter_annotation_probe.py" "$root/evidence/"
           git worktree add --detach "$root/baseline" "$BASELINE"
           git worktree add --detach "$root/candidate" "$CANDIDATE"
           python -m venv "$root/common"
-          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" pytest sortedcontainers 'maturin>=1.9.4,<2'
+          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" pytest sortedcontainers annotated-types 'maturin>=1.9.4,<2'
           "$root/common/bin/python" -m pip freeze > "$root/evidence/common-dependencies.txt"
           for side in baseline candidate; do
             git -C "$root/$side" rev-parse HEAD > "$root/evidence/$side-revision.txt"
@@ -48,13 +48,13 @@ jobs:
             "$venv/bin/python" -m pip install -r "$root/evidence/common-dependencies.txt"
             PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$root/evidence/$side-build.log"
             "$venv/bin/python" -m pip freeze > "$root/evidence/$side-freeze.txt"
-            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_exception_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
+            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_annotation_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
           done
           diff -u <(grep -vi '^hypothesis' "$root/evidence/baseline-freeze.txt") <(grep -vi '^hypothesis' "$root/evidence/candidate-freeze.txt")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ghostwriter-exception-observations-${{ matrix.python }}
+          name: ghostwriter-annotation-observations-${{ matrix.python }}
           path: '${{ runner.temp }}/seed-probe/evidence/'
           if-no-files-found: error
           retention-days: 90
