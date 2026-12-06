@@ -4,4 +4,9 @@ This patch fixes :ref:`the Ghostwriter <ghostwriter>` mistaking parts of a userâ
 literals, lambda bodies, or f-strings for internal strategy filters or
 unavailable lambda source when generating a test.
 
+It also fixes generated tests which referred to an object by a name that was
+not imported, or that was bound to a different object: distinct functions that
+share a name, methods, partial functions, enum members, values nested inside
+other strategies, and parametrised types or large collections used as values.
+
 Thanks to Justin Guida for this fix!
