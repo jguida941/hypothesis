@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 19,
+  "revision": 20,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Review paired results for added #20, #22, #25 and #26 checks; execute the Python 3.15 default-behavior case for #16 separately. Check remaining callable and value imports. Preserve original evidence and frozen product; complete #17 measurements before product changes. #13 and #11 remain open; retain #15 branch hold.",
+  "next_action": "Register default-value regressions from run 47615501705 for #16 and #25-#28; retain Python 3.15 Base64 coverage separately. Check remaining filter, constructor and container paths. Original CI archives are retained at e8f40026; preserve #15 branch hold and unchanged upstream 4667e406 and product f43fb15a. Complete #17 measurements before production changes. #13 and #11 remain open.",
   "next_issue": 11,
-  "comparison_run": "47613767967"
+  "comparison_run": "47615374472"
 }
