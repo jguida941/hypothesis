@@ -4,6 +4,8 @@
 
 # Hypothesis
 
+> Independent correctness-focused fork. Upstream's decision to stop accepting Ghostwriter patches is recorded in the [correctness comparison](CORRECTNESS_LOG.md), with reproducible cases, pending fixes, and a runner that compares both versions using identical tests. The original project description follows.
+
 * [Website](https://hypothesis.works/)
 * [Documentation](https://hypothesis.readthedocs.io/en/latest/)
 * [Source code](https://github.com/hypothesisWorks/hypothesis/)

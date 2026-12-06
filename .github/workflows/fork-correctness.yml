@@ -1,0 +1,49 @@
+name: Fork correctness comparison
+on:
+  push:
+    branches: [integration/ghostwriter-correctness]
+    paths:
+      - 'fork_checks/**'
+      - '.github/workflows/fork-correctness.yml'
+      - 'hypothesis/src/hypothesis/extra/ghostwriter.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'jguida941/hypothesis'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and compare both revisions
+        run: |
+          python fork_checks/compare.py \
+            --baseline refs/remotes/origin/master \
+            --candidate HEAD \
+            --output "$RUNNER_TEMP/fork-comparison"
+      - name: Publish comparison summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/fork-comparison/comparison.md" ]; then
+            cat "$RUNNER_TEMP/fork-comparison/comparison.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fork-comparison-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/fork-comparison
+          if-no-files-found: warn
+          retention-days: 14
