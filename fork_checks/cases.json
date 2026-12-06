@@ -1,66 +1,83 @@
 {
   "test_GW_001_literals": {
     "issue": 2,
-    "role": "defect"
+    "role": "defect",
+    "title": "Literal input domain"
   },
   "test_GW_001_strategy_reference": {
     "issue": 2,
-    "role": "control"
+    "role": "control",
+    "title": "Actual strategy reference"
   },
   "test_GW_002_local_binding": {
     "issue": 3,
-    "role": "defect"
+    "role": "defect",
+    "title": "Local callback binding"
   },
   "test_GW_003_distinct_captures": {
     "issue": 4,
-    "role": "defect"
+    "role": "defect",
+    "title": "Distinct captured bindings"
   },
   "test_GW_004_module_prefixes": {
     "issue": 5,
-    "role": "defect"
+    "role": "defect",
+    "title": "Module prefixes in literals"
   },
   "test_GW_005_debug_label": {
     "issue": 6,
-    "role": "defect"
+    "role": "defect",
+    "title": "Debug f-string label"
   },
   "test_GW_005_nested_format": {
     "issue": 6,
-    "role": "defect"
+    "role": "defect",
+    "title": "Nested format specification"
   },
   "test_GW_006_cleanup_literals": {
     "issue": 7,
-    "role": "defect"
+    "role": "defect",
+    "title": "Strategy cleanup literals"
   },
   "test_GW_007_template_expression": {
     "issue": 8,
-    "role": "defect"
+    "role": "defect",
+    "title": "Template expression metadata",
+    "min_python": "3.14"
   },
   "test_GW_008_callback_default": {
     "issue": 9,
-    "role": "defect"
+    "role": "defect",
+    "title": "Callback default strategy"
   },
   "test_GW_009_user_filter": {
     "issue": 10,
-    "role": "defect"
+    "role": "defect",
+    "title": "User filter call"
   },
   "test_OTHER_001_callable_prototype": {
     "issue": 11,
-    "role": "defect"
+    "role": "defect",
+    "title": "Callable prototype metadata"
   },
   "test_SHARED_001_already_upstream": {
     "issue": "https://github.com/HypothesisWorks/hypothesis/issues/4992",
-    "role": "control"
+    "role": "control",
+    "title": "Upstream shared strategy fix"
   },
   "test_EDU_001_explicit_placeholder": {
     "issue": 13,
-    "role": "control"
+    "role": "control",
+    "title": "Explicit unknown-type placeholder"
   },
   "test_EDU_002_known_inference": {
     "issue": 13,
-    "role": "control"
+    "role": "control",
+    "title": "Known-type inference"
   },
   "test_EDU_003_property_choice": {
     "issue": 13,
-    "role": "control"
+    "role": "control",
+    "title": "User-selected property"
   }
 }

@@ -6,15 +6,36 @@ on:
       - 'fork_checks/compare.py'
       - 'fork_checks/test_correctness.py'
       - '.github/workflows/fork-correctness.yml'
-      - 'hypothesis/src/hypothesis/extra/ghostwriter.py'
+      - 'hypothesis/src/hypothesis/**'
+      - 'hypothesis/tests/ghostwriter/**'
+      - 'hypothesis/pyproject.toml'
+      - 'hypothesis/Cargo*'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  compare:
+  prepare:
     if: github.repository == 'jguida941/hypothesis'
+    runs-on: ubuntu-latest
+    outputs:
+      baseline: ${{ steps.pins.outputs.baseline }}
+      candidate: ${{ steps.pins.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pins
+        run: |
+          baseline=$(git rev-parse refs/remotes/origin/master)
+          candidate=$(git rev-parse HEAD)
+          test "$candidate" = "$GITHUB_SHA"
+          printf 'baseline=%s\ncandidate=%s\n' "$baseline" "$candidate" >> "$GITHUB_OUTPUT"
+
+  compare:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -29,13 +50,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Build and compare both revisions
+      - name: Build and compare pinned revisions
+        env:
+          BASELINE: ${{ needs.prepare.outputs.baseline }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
         run: |
           python fork_checks/compare.py \
-            --baseline refs/remotes/origin/master \
-            --candidate HEAD \
+            --baseline "$BASELINE" \
+            --candidate "$CANDIDATE" \
             --output "$RUNNER_TEMP/fork-comparison"
-      - name: Publish comparison summary
+      - name: Publish interpreter summary
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/fork-comparison/comparison.md" ]; then
@@ -44,7 +68,33 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fork-comparison-python-${{ matrix.python }}
+          name: fork-comparison-${{ github.run_attempt }}-python-${{ matrix.python }}
           path: ${{ runner.temp }}/fork-comparison
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 90
+
+  summary:
+    if: always() && github.repository == 'jguida941/hypothesis'
+    needs: [prepare, compare]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fork-comparison-${{ github.run_attempt }}-python-*
+          path: reports
+      - name: Render and check comparison
+        if: always()
+        env:
+          BASELINE: ${{ needs.prepare.outputs.baseline }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+        run: |
+          python3 -B fork_checks/project.py ci-summary \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --baseline "$BASELINE" --candidate "$CANDIDATE" \
+            --report 3.12 "reports/fork-comparison-${GITHUB_RUN_ATTEMPT}-python-3.12/comparison.json" \
+            --report 3.14 "reports/fork-comparison-${GITHUB_RUN_ATTEMPT}-python-3.14/comparison.json" \
+            >> "$GITHUB_STEP_SUMMARY" 2>&1

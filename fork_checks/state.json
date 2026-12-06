@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 2,
+  "revision": 3,
   "branch": "integration/ghostwriter-correctness",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 14,
-  "next_action": "Complete the mechanical checks and exact PNG publication; verify the generated links and strict check before receiving #14. Then return to #12. No new product repair yet.",
+  "next_action": "Verify the CI-generated comparison and lightweight checks, publish both exact PNGs, and complete #14 before returning to #12. No product repair yet.",
   "next_issue": 12,
   "comparison_run": "47591005686"
 }

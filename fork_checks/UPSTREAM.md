@@ -22,7 +22,7 @@ At baseline [4667e406](https://github.com/HypothesisWorks/hypothesis/commit/4667
 
 > The resulting test checks that valid input only leads to expected exceptions.
 
-[Upstream #4994](https://github.com/HypothesisWorks/hypothesis/issues/4994) shows `Literal["text", "binary"]` transformed into `["st.binary", "st.text"]`, neither of which is declared. [Upstream #5003](https://github.com/HypothesisWorks/hypothesis/issues/5003) reports loss of literal module prefixes. These are semantic defects, not missing assertions. See the [paired results](../CORRECTNESS_LOG.md) and owning issues.
+[Upstream #4994](https://github.com/HypothesisWorks/hypothesis/issues/4994) shows `Literal["text", "binary"]` transformed into `["st.binary", "st.text"]`, neither of which is declared. [Upstream #5003](https://github.com/HypothesisWorks/hypothesis/issues/5003) reports loss of literal module prefixes. These are semantic defects, not missing assertions. The upstream [domain and distribution explanation](https://github.com/HypothesisWorks/hypothesis/blob/4667e406e2370db04d307f569294e02ed985a59b/hypothesis/docs/explanation/domain.rst) distinguishes the domain chosen for a test from the distribution selected by the library. Corrupting known values changes the domain itself. See the [CI comparison](https://github.com/jguida941/hypothesis/actions/workflows/fork-correctness.yml) and owning issues.
 
 ## Maintenance history
 

@@ -13,8 +13,10 @@ FORK = ROOT / "fork_checks"
 REPO = "https://github.com/jguida941/hypothesis"
 RECORDS = FORK / "records" / "comparisons"
 DOCS = ("README.md", "MISSION.md", "AGENTS.md", "CORRECTNESS_LOG.md",
-        "fork_checks/WORKFLOW.md", "fork_checks/UPSTREAM.md")
+        "fork_checks/WORKFLOW.md", "fork_checks/UPSTREAM.md",
+        "fork_checks/templates/defect.md", "fork_checks/templates/documentation.md")
 STATUSES = {"PASS", "FAIL", "SKIP", "ERROR"}
+VERSIONS = ("3.12", "3.14")
 
 
 def require(ok, message):
@@ -66,23 +68,40 @@ def check_current_cases(registry, source):
     require(expected and expected <= registry.keys(), "Unregistered or empty current executable suite")
 
 
+def validate_report(raw, version, baseline, candidate, suite_sha, expected):
+    report = json.loads(raw, object_pairs_hook=unique)
+    require(report["python"].startswith(version + "."), "Interpreter mismatch")
+    require(report["suite_sha256"] == suite_sha, "Wrong suite")
+    for side, revision in (("baseline", baseline), ("candidate", candidate)):
+        value = report[side]
+        require(value["revision"] == revision and value["complete"] is True,
+                f"{side}: wrong revision or incomplete run")
+        require(set(value["tests"]) == expected, "Case inventory mismatch")
+        for test in value["tests"].values():
+            require(test["status"] in STATUSES and isinstance(test["message"], str),
+                    "Invalid outcome")
+        expected_exit = int(any(t["status"] in {"FAIL", "ERROR"}
+                                for t in value["tests"].values()))
+        require(type(value["pytest_exit"]) is int and value["pytest_exit"] == expected_exit,
+                "Inconsistent pytest exit")
+    return report
+
+
 def validate_run(manifest, reports, registry, suite):
     require(manifest["schema"] == 1, "Unsupported run schema")
     number(manifest["run"])
     for key in ("baseline", "candidate"):
         sha(manifest[key], 40)
     require(manifest["baseline"] != manifest["candidate"], "Identical revisions")
-    require(digest(suite) == sha(manifest["suite_sha256"], 64), "Suite digest mismatch")
+    suite_sha = sha(manifest["suite_sha256"], 64)
+    require(digest(suite) == suite_sha, "Suite digest mismatch")
     expected = names(suite)
     require(expected and expected <= registry.keys(), "Missing case registry entries")
-    versions = set()
-    jobs = set()
-    artifacts = set()
-    require(len(manifest["reports"]) == len(reports) >= 2, "Incomplete report matrix")
+    versions, jobs, artifacts = set(), set(), set()
+    require(len(manifest["reports"]) == len(reports) == len(VERSIONS), "Incomplete report matrix")
     for entry, raw in zip(manifest["reports"], reports):
         version = entry["version"]
-        require(re.fullmatch(r"3\.\d+", version) and version not in versions,
-                "Duplicate or invalid interpreter")
+        require(version in VERSIONS and version not in versions, "Duplicate or invalid interpreter")
         versions.add(version)
         require(entry["file"] == f"python-{version}.json", "Unexpected report filename")
         job, artifact = number(entry["job"]), number(entry["artifact"])
@@ -90,19 +109,26 @@ def validate_run(manifest, reports, registry, suite):
         jobs.add(job)
         artifacts.add(artifact)
         require(digest(raw) == sha(entry["sha256"], 64), "Report digest mismatch")
-        report = json.loads(raw, object_pairs_hook=unique)
-        require(report["python"].startswith(version + "."), "Interpreter mismatch")
-        require(report["suite_sha256"] == manifest["suite_sha256"], "Wrong suite")
-        for side in ("baseline", "candidate"):
-            value = report[side]
-            require(value["revision"] == manifest[side] and value["complete"] is True,
-                    f"{side}: wrong revision or incomplete run")
-            require(set(value["tests"]) == expected, "Case inventory mismatch")
-            for test in value["tests"].values():
-                require(test["status"] in STATUSES and isinstance(test["message"], str),
-                        "Invalid outcome")
-    require({"3.12", "3.14"} <= versions, "Missing required interpreter")
+        validate_report(raw, version, manifest["baseline"], manifest["candidate"], suite_sha, expected)
+    require(versions == set(VERSIONS), "Missing required interpreter")
     return expected
+
+
+def load_registry():
+    registry = load(FORK / "cases.json")
+    for name, row in registry.items():
+        require(name.startswith("test_") and row["role"] in {"defect", "control"},
+                "Invalid case registry entry")
+        issue = row["issue"]
+        require((type(issue) is int and issue > 0) or
+                (isinstance(issue, str) and re.fullmatch(
+                    r"https://github\.com/HypothesisWorks/hypothesis/issues/[1-9][0-9]*", issue)),
+                "Invalid issue owner")
+        title = row["title"]
+        require(isinstance(title, str) and title.strip() and not any(c in title for c in "|\r\n<>"),
+                "Invalid case title")
+        require(row.get("min_python", "3.12") in VERSIONS, "Invalid case version scope")
+    return registry
 
 
 def current():
@@ -112,16 +138,7 @@ def current():
             and type(state["next_issue"]) is int and state["next_issue"] > 0
             and isinstance(state["next_action"], str) and state["next_action"].strip(),
             "Invalid work selection")
-    registry = load(FORK / "cases.json")
-    check_current_cases(registry, (FORK / "test_correctness.py").read_bytes())
-    for name, row in registry.items():
-        require(name.startswith("test_") and row["role"] in {"defect", "control"},
-                "Invalid case registry entry")
-        issue = row["issue"]
-        require((type(issue) is int and issue > 0) or
-                (isinstance(issue, str) and issue.startswith(
-                    "https://github.com/HypothesisWorks/hypothesis/issues/")),
-                "Invalid issue owner")
+    registry = load_registry()
     run = number(state["comparison_run"])
     folder = RECORDS / run
     manifest = load(folder / "run.json")
@@ -142,62 +159,123 @@ def current():
 
 
 def render_comparison(data):
-    _, registry, m, reports, expected = data
+    """The maintained page links evidence; it does not contain outcome rows."""
+    _, _, m, _, _ = data
     run = m["run"]
     actions = REPO + "/actions/runs/" + run
-    entries = m["reports"]
-    lines = ["<!-- Generated by fork_checks/project.py render. Do not edit. -->",
-             "# Upstream versus fork", "",
-             "Observed outcomes, not defect acceptance. See [mission](MISSION.md), "
-             "[process](fork_checks/WORKFLOW.md), and the owning issues.", "",
-             f"Run: [{run}]({actions})",
-             f"Baseline: [\x60{m['baseline'][:8]}\x60]({REPO}/commit/{m['baseline']})",
-             f"Candidate: [\x60{m['candidate'][:8]}\x60]({REPO}/commit/{m['candidate']})",
-             f"Suite SHA-256: \x60{m['suite_sha256']}\x60", "",
-             "| Interpreter | Evidence | FAIL/PASS defects | PASS/PASS controls | PASS/FAIL | FAIL/FAIL | Other |",
-             "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
-    for entry, report in zip(entries, reports):
-        counts = [0] * 5
-        for name in expected:
-            pair = (report["baseline"]["tests"][name]["status"],
-                    report["candidate"]["tests"][name]["status"])
-            role = registry[name]["role"]
-            if pair == ("FAIL", "PASS") and role == "defect":
-                counts[0] += 1
-            elif pair == ("PASS", "PASS") and role == "control":
-                counts[1] += 1
-            elif pair == ("PASS", "FAIL"):
-                counts[2] += 1
-            elif pair == ("FAIL", "FAIL"):
-                counts[3] += 1
-            else:
-                counts[4] += 1
-        counts_text = " | ".join(map(str, counts))
-        lines.append(f"| {entry['version']} | [report](fork_checks/records/comparisons/"
-                     f"{run}/{entry['file']}) / [job]({actions}/job/{entry['job']}) | {counts_text} |")
-    lines += ["", "| Check | Owner | Role | " +
-              " | ".join(e["version"] + " upstream / fork" for e in entries) + " |",
-              "| --- | --- | --- | " + " | ".join("---" for _ in entries) + " |"]
-    for name in sorted(registry):
-        row = registry[name]
-        owner = (f"[#{row['issue']}]({REPO}/issues/{row['issue']})"
-                 if isinstance(row["issue"], int) else f"[upstream]({row['issue']})")
-        pairs = " | ".join(
-            r["baseline"]["tests"][name]["status"] + " / " + r["candidate"]["tests"][name]["status"]
-            if name in expected else "NOT OBSERVED / NOT OBSERVED" for r in reports)
-        lines.append(f"| \x60{name}\x60 | {owner} | {row['role']} | {pairs} |")
-    lines += ["", "NOT OBSERVED means the registered check was not part of the selected historical suite.", "", "## Reproduce this checkpoint", "", "\x60\x60\x60sh",
-              f"git checkout --detach {m['candidate']}",
-              f"python fork_checks/compare.py --baseline {m['baseline']} "
-              f"--candidate {m['candidate']} --output ../comparison", "\x60\x60\x60", "",
-              "Repeat separately on the recorded interpreters. The run artifacts contain original "
-              "build logs, JUnit and runtime records. The retained reports preserve the producer's messages.",
-              "", "## History", "",
-              "- [First blocked run](https://github.com/jguida941/hypothesis/actions/runs/47588698220): "
-              "package builds failed before test execution. See [#12](https://github.com/jguida941/hypothesis/issues/12).",
-              "- [All recorded completed runs](fork_checks/records/comparisons/): immutable report directories. "
-              "The selected run is in [state.json](fork_checks/state.json).", ""]
+    lines = [
+        "<!-- Generated by fork_checks/project.py render. Do not edit. -->",
+        "# Upstream versus fork", "",
+        f"[CI comparison runs]({REPO}/actions/workflows/fork-correctness.yml)",
+        "",
+        "Open the CI run summary for the comparison table. GitHub Actions and retained",
+        "original reports own observed outcomes. The issues own acceptance decisions.",
+        "This page indexes a selected historical evidence record, not the current branch.",
+        "",
+        f"Selected evidence: [run {run}]({actions})",
+        f"Baseline: [`{m['baseline'][:8]}`]({REPO}/commit/{m['baseline']})",
+        f"Candidate: [`{m['candidate'][:8]}`]({REPO}/commit/{m['candidate']})",
+        f"Suite SHA-256: `{m['suite_sha256']}`", "",
+        "| Interpreter | CI job | Retained original report |",
+        "| --- | --- | --- |",
+    ]
+    for entry in m["reports"]:
+        lines.append(f"| {entry['version']} | [job]({actions}/job/{entry['job']}) | "
+                     f"[report](fork_checks/records/comparisons/{run}/{entry['file']}) |")
+    lines += [
+        "", "## Reproduce this checkpoint", "", "```sh",
+        f"git checkout --detach {m['candidate']}",
+        f"python fork_checks/compare.py --baseline {m['baseline']} "
+        f"--candidate {m['candidate']} --output ../comparison",
+        "```", "",
+        "Repeat with separate output directories on the recorded interpreters.",
+        "From the maintained fork checkout, run `python3 -B fork_checks/project.py table`",
+        "to display a local comparison of the selected retained reports.",
+        "No result table is maintained in Markdown.", "",
+        "See the [development process](fork_checks/WORKFLOW.md),",
+        "[retained run records](fork_checks/records/comparisons/), and",
+        "[work selection](fork_checks/state.json).", "",
+        "- [First blocked run](https://github.com/jguida941/hypothesis/actions/runs/47588698220):",
+        "  package builds failed before test execution; see [#12](https://github.com/jguida941/hypothesis/issues/12).",
+        "",
+    ]
     return "\n".join(lines)
+
+
+def render_table(registry, baseline, candidate, suite_sha, reports, expected, run, attempt=None):
+    lines = [
+        "# Upstream and fork comparison", "",
+        f"Run: [{run}]({REPO}/actions/runs/{run})",
+        f"Upstream: `{baseline}`", f"Fork: `{candidate}`",
+        f"Suite SHA-256: `{suite_sha}`",
+    ]
+    if attempt is not None:
+        lines.append(f"Run attempt: {attempt}")
+    for version in VERSIONS:
+        lines.append(f"Python {version}: `{reports[version]['python']}`")
+    lines.extend(["", "Observed outcomes, not accepted repairs.", ""])
+    problems = []
+    for role, heading in (("defect", "Defect checks"), ("control", "Compatibility controls")):
+        lines += [
+            f"## {heading}", "",
+            "| Case | 3.12 upstream | 3.12 fork | 3.14 upstream | 3.14 fork |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        for name in sorted(expected):
+            row = registry[name]
+            if row["role"] != role:
+                continue
+            issue = row["issue"]
+            url = f"{REPO}/issues/{issue}" if isinstance(issue, int) else issue
+            cells = []
+            for version in VERSIONS:
+                pair = tuple(reports[version][side]["tests"][name]["status"]
+                             for side in ("baseline", "candidate"))
+                cells.extend(pair)
+                applicable = VERSIONS.index(version) >= VERSIONS.index(row.get("min_python", "3.12"))
+                if not applicable:
+                    invalid = pair != ("SKIP", "SKIP")
+                else:
+                    invalid = (any(s in {"SKIP", "ERROR"} for s in pair)
+                               or pair == ("PASS", "FAIL")
+                               or (role == "control" and pair != ("PASS", "PASS")))
+                if invalid:
+                    problems.append(f"{name} ({version}): {' / '.join(pair)}")
+            lines.append(f"| [{row['title']}]({url}) | " + " | ".join(cells) + " |")
+        lines.append("")
+    lines += [
+        "FAIL/PASS is a candidate improvement; inspect the precise upstream failure.",
+        "FAIL/FAIL remains unresolved. SKIP/SKIP is expected only outside a case's version scope.",
+        "Original reports, build and pytest logs, JUnit, and the owning issue retain their authority.",
+        "",
+    ]
+    if problems:
+        lines.extend(["## Comparison check failed", "", *[f"- {p}" for p in problems], ""])
+    else:
+        lines.extend(["No control failures, unexpected skips or PASS/FAIL regressions observed.", ""])
+    return "\n".join(lines), not problems
+
+
+def ci_summary(args):
+    registry = load_registry()
+    baseline, candidate = sha(args.baseline, 40), sha(args.candidate, 40)
+    require(git("rev-parse", "HEAD").decode().strip() == candidate, "Wrong summary checkout")
+    require(baseline != candidate, "Identical revisions")
+    git("rev-parse", "--verify", baseline + "^{commit}")
+    suite = git("show", candidate + ":fork_checks/test_correctness.py")
+    suite_sha = digest(suite)
+    expected = names(suite)
+    require(expected and expected <= registry.keys(), "Missing case registry entries")
+    reports = {}
+    for version, path in args.report:
+        require(version in VERSIONS and version not in reports, "Invalid or duplicate interpreter")
+        reports[version] = validate_report(Path(path).read_bytes(), version, baseline,
+                                           candidate, suite_sha, expected)
+    require(set(reports) == set(VERSIONS), "Incomplete report matrix")
+    table, passed = render_table(registry, baseline, candidate, suite_sha, reports, expected,
+                                 number(args.run), number(args.attempt))
+    print(table)
+    return 0 if passed else 1
 
 
 def screenshots():
@@ -232,7 +310,7 @@ def projections(data):
 
 
 def record(args):
-    registry = load(FORK / "cases.json")
+    registry = load_registry()
     manifest = {"schema": 1, "run": number(args.run), "baseline": sha(args.baseline, 40),
                 "candidate": sha(args.candidate, 40), "suite_sha256": "", "reports": []}
     suite = git("show", manifest["candidate"] + ":fork_checks/test_correctness.py")
@@ -261,7 +339,7 @@ def check_projections(files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for command in ("orient", "render", "check"):
+    for command in ("orient", "render", "check", "table"):
         p = sub.add_parser(command)
         if command == "check":
             p.add_argument("--allow-missing-screenshots", action="store_true")
@@ -271,17 +349,34 @@ def main():
     p.add_argument("--candidate", required=True)
     p.add_argument("--report", action="append", nargs=4, required=True,
                    metavar=("VERSION", "JOB", "ARTIFACT", "JSON"))
+    p = sub.add_parser("ci-summary")
+    p.add_argument("--run", required=True)
+    p.add_argument("--attempt", required=True)
+    p.add_argument("--baseline", required=True)
+    p.add_argument("--candidate", required=True)
+    p.add_argument("--report", action="append", nargs=2, required=True, metavar=("VERSION", "JSON"))
     args = parser.parse_args()
+    if args.command == "ci-summary":
+        return ci_summary(args)
     if args.command == "record":
         record(args)
         return 0
     data = current()
+    if args.command == "table":
+        _, registry, manifest, reports, expected = data
+        by_version = {e["version"]: r for e, r in zip(manifest["reports"], reports)}
+        table, passed = render_table(registry, manifest["baseline"], manifest["candidate"],
+                                     manifest["suite_sha256"], by_version, expected, manifest["run"])
+        print(table)
+        return 0 if passed else 1
     files, missing = projections(data)
     if args.command == "render":
         for path, content in files.items():
             path.write_bytes(content.encode("utf-8"))
     elif args.command == "check":
         check_projections(files)
+        require(names((FORK / "test_correctness.py").read_bytes()) <= data[1].keys(),
+                "Unregistered current comparison cases")
         for name in DOCS:
             prose = (ROOT / name).read_text(encoding="utf-8")
             require("\u2014" not in prose, f"Em dash in maintained prose: {name}")

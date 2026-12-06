@@ -86,6 +86,44 @@ class ProjectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Stale view"):
                 project.check_projections({path: "new\n"})
 
+    def test_table_is_a_projection_not_a_maintained_result(self):
+        _, registry, manifest, reports, expected = self.data
+        by_version = {e["version"]: r for e, r in zip(manifest["reports"], reports)}
+        table, passed = project.render_table(
+            registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+            by_version, expected, manifest["run"])
+        self.assertTrue(passed)
+        self.assertIn("| [Literal input domain]", table)
+        self.assertIn("FAIL | PASS | FAIL | PASS", table)
+        self.assertIn("SKIP | SKIP | FAIL | FAIL", table)
+        self.assertNotIn("FAIL | PASS", project.render_comparison(self.data))
+
+    def test_control_failure_and_regression_refused(self):
+        _, registry, manifest, reports, expected = self.data
+        for case in ("test_EDU_001_explicit_placeholder", "test_GW_001_literals"):
+            changed = copy.deepcopy(reports)
+            changed[0]["baseline"]["tests"][case]["status"] = "PASS"
+            changed[0]["candidate"]["tests"][case]["status"] = "FAIL"
+            by_version = {e["version"]: r for e, r in zip(manifest["reports"], changed)}
+            table, passed = project.render_table(
+                registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+                by_version, expected, manifest["run"])
+            self.assertFalse(passed)
+            self.assertIn("Comparison check failed", table)
+
+    def test_unexpected_skip_refused(self):
+        _, registry, manifest, reports, expected = self.data
+        changed = copy.deepcopy(reports)
+        changed[1]["candidate"]["tests"]["test_GW_007_template_expression"]["status"] = "SKIP"
+        by_version = {e["version"]: r for e, r in zip(manifest["reports"], changed)}
+        _, passed = project.render_table(
+            registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+            by_version, expected, manifest["run"])
+        self.assertFalse(passed)
+
+    def test_inconsistent_pytest_exit_refused(self):
+        self.mutate(lambda r: r["baseline"].update(pytest_exit=0), "Inconsistent pytest exit")
+
     def test_screenshot_presence_and_digest(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
