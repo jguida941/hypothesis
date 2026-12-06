@@ -365,5 +365,25 @@
     "issue": 33,
     "role": "control",
     "title": "Plain compiled and flatmap regex controls"
+  },
+  "test_GW_027_sampled_domain": {
+    "issue": 34,
+    "role": "defect",
+    "title": "Sampled domain above display cutoff"
+  },
+  "test_GW_027_sampled_domain_controls": {
+    "issue": 34,
+    "role": "control",
+    "title": "Display cutoff and actual Ellipsis controls"
+  },
+  "test_GW_028_sampled_binding": {
+    "issue": 35,
+    "role": "defect",
+    "title": "Same-name sampled callback identities"
+  },
+  "test_GW_028_sampled_binding_controls": {
+    "issue": 35,
+    "role": "control",
+    "title": "Same-object and distinct-name sampled controls"
   }
 }

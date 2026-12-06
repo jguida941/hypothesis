@@ -1920,3 +1920,177 @@ def test_GW_026_regex_controls(constructor_strategy_cases):
     check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
         "regex_plain", "regex_compiled", "regex_flatmap",
     )))
+
+
+@pytest.fixture
+def finite_strategy_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_finite_strategy_cases", '''\
+import cmath
+import math
+from typing import NewType
+from hypothesis import strategies as st
+
+CALLS = []
+Count512 = NewType("Count512", int)
+Count513 = NewType("Count513", int)
+Count514 = NewType("Count514", int)
+Range513 = NewType("Range513", int)
+ActualEllipsis = NewType("ActualEllipsis", object)
+SameName = NewType("SameName", object)
+SameObject = NewType("SameObject", object)
+DistinctName = NewType("DistinctName", object)
+
+def value_key(value):
+    if type(value) is int:
+        return ("int", value)
+    if value is Ellipsis:
+        return ("ellipsis",)
+    if value is math.sqrt:
+        return ("math.sqrt",)
+    if value is cmath.sqrt:
+        return ("cmath.sqrt",)
+    if value is math.floor:
+        return ("math.floor",)
+    raise AssertionError(("unexpected sampled value", value))
+
+def record(name, value):
+    CALLS.append((name, value_key(value)))
+    assert value_key(value) in {value_key(v) for v in DOMAINS[name]}, value
+
+def sample_512(value: Count512):
+    record("sample_512", value)
+
+def sample_513(value: Count513):
+    record("sample_513", value)
+
+def sample_514(value: Count514):
+    record("sample_514", value)
+
+def sample_range(value: Range513):
+    record("sample_range", value)
+
+def actual_ellipsis(value: ActualEllipsis):
+    record("actual_ellipsis", value)
+
+def same_name(value: SameName):
+    record("same_name", value)
+
+def same_object(value: SameObject):
+    record("same_object", value)
+
+def distinct_name(value: DistinctName):
+    record("distinct_name", value)
+
+DOMAINS = {
+    "sample_512": tuple(range(512)),
+    "sample_513": tuple(range(513)),
+    "sample_514": list(range(514)),
+    "sample_range": range(513),
+    "actual_ellipsis": (0, Ellipsis),
+    "same_name": (math.sqrt, cmath.sqrt),
+    "same_object": (math.sqrt, math.sqrt),
+    "distinct_name": (math.sqrt, math.floor),
+}
+
+def register():
+    for name, type_ in (
+        ("sample_512", Count512),
+        ("sample_513", Count513),
+        ("sample_514", Count514),
+        ("sample_range", Range513),
+        ("actual_ellipsis", ActualEllipsis),
+        ("same_name", SameName),
+        ("same_object", SameObject),
+        ("distinct_name", DistinctName),
+    ):
+        st.register_type_strategy(type_, st.sampled_from(DOMAINS[name]))
+''')
+    try:
+        with mock.patch.dict(_global_type_lookup):
+            module.register()
+            yield module
+    finally:
+        st.from_type.__clear_cache()
+
+
+def check_finite_strategy(style, module, name):
+    import ast
+    import types
+    import typing
+
+    from hypothesis.strategies._internal.lazy import unwrap_strategies
+    from hypothesis.strategies._internal.strategies import SampledFromStrategy
+
+    def domain(strategy):
+        raw = unwrap_strategies(strategy)
+        assert isinstance(raw, SampledFromStrategy) and not raw._transformations, (
+            "expected an untransformed sampled strategy", raw
+        )
+        return {module.value_key(value) for value in raw.elements}
+
+    target = getattr(module, name)
+    expected = {module.value_key(value) for value in module.DOMAINS[name]}
+    annotation = typing.get_type_hints(target)["value"]
+    assert domain(st.from_type(annotation)) == expected, "direct inference"
+    module.CALLS.clear()
+    for value in module.DOMAINS[name]:
+        target(value)
+    assert {value for _, value in module.CALLS} == expected, "direct target"
+
+    source = ghostwriter.fuzz(target, style=style, annotate=False)
+    expressions = [
+        keyword.value
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "given"
+        for keyword in node.keywords
+        if keyword.arg == "value"
+    ]
+    assert len(expressions) == 1, "generated argument binding"
+    generated = types.ModuleType("fork_finite_generated")
+    with mock.patch.dict(sys.modules, {generated.__name__: generated}):
+        exec(compile(source, "<generated>", "exec"), vars(generated))
+        # Inspect the actual bound values, not the spelling of their repr.
+        strategy = eval(
+            compile(ast.Expression(expressions[0]), "<generated-strategy>", "eval"),
+            vars(generated),
+        )
+        actual = domain(strategy)
+        assert actual == expected, (
+            "generated sampled domain changed",
+            "missing", expected - actual,
+            "extra", actual - expected,
+        )
+
+    module.CALLS.clear()
+    run_registered_generated(source)
+    assert module.CALLS and all(
+        called == name and value in expected for called, value in module.CALLS
+    ), "generated target execution"
+
+
+def test_GW_027_sampled_domain(finite_strategy_cases):
+    check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
+        "sample_513", "sample_514", "sample_range",
+    )))
+
+
+def test_GW_027_sampled_domain_controls(finite_strategy_cases):
+    check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
+        "sample_512", "actual_ellipsis",
+    )))
+
+
+def test_GW_028_sampled_binding(finite_strategy_cases):
+    check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
+        "same_name",
+    )))
+
+
+def test_GW_028_sampled_binding_controls(finite_strategy_cases):
+    check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
+        "same_object", "distinct_name",
+    )))
