@@ -1,4 +1,4 @@
-name: Ghostwriter generation context comparison
+name: Retain generation context artifacts
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -6,116 +6,79 @@ on:
       - '.github/workflows/fork-native-qualification.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
-  paired:
+  record:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.12', '3.14']
-    env:
-      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
-      CANDIDATE: f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+        include:
+          - python: '3.12'
+            artifact: '15998465834'
+            digest: '33f9d6b282ef2b7f323d5db1a8d4541981834d917513ba1062d44c2fea5dcec4'
+            size: '277103'
+            blob: '08ca74fa2fccc06fb9b92bb3410cc10681ac1708'
+          - python: '3.14'
+            artifact: '15998445560'
+            digest: '5f37f11a1b984812ccbd38f0bcf78a8da5cbf3a68977d59d28c30cdb375b8699'
+            size: '283137'
+            blob: '5f46be2ec4be5106c7dbe6963636d596a3f15867'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '${{ github.sha }}'
+          ref: '95ea311e71f063efd424c8dbee55329a88e98303'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '${{ matrix.python }}'
-      - name: Verify source and build matched distributions
+          python-version: '3.12'
+      - name: Verify and record original artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+          SIZE: ${{ matrix.size }}
+          BLOB: ${{ matrix.blob }}
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/generation"
-          out="$RUNNER_TEMP/evidence"
-          mkdir -p "$root" "$out"
-          cp fork_checks/probes/ghostwriter_generation.py "$root/"
-          cp "$root/ghostwriter_generation.py" "$out/"
-          git rev-parse HEAD > "$out/experiment-revision.txt"
-          git worktree add --detach "$root/baseline" "$BASELINE"
-          git worktree add --detach "$root/candidate" "$CANDIDATE"
-          python -m venv "$root/common"
-          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" sortedcontainers 'maturin>=1.9.4,<2' 2>&1 | tee "$out/common-install.log"
-          "$root/common/bin/python" -m pip freeze > "$out/common-dependencies.txt"
-          for side in baseline candidate; do
-            git -C "$root/$side" rev-parse HEAD > "$out/$side-revision.txt"
-            test -z "$(git -C "$root/$side" status --porcelain)"
-            venv="$root/$side-env"
-            python -m venv "$venv"
-            "$venv/bin/python" -m pip install -r "$out/common-dependencies.txt" > "$out/$side-install.log" 2>&1
-            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$out/$side-build.log"
-            "$venv/bin/python" -m pip freeze > "$out/$side-freeze.txt"
-          done
-          diff -u <(grep -vi '^hypothesis' "$out/baseline-freeze.txt") <(grep -vi '^hypothesis' "$out/candidate-freeze.txt")
-      - name: Profile script and importable target contexts
-        shell: bash
-        run: |
-          set -euo pipefail
-          root="$RUNNER_TEMP/generation"
-          out="$RUNNER_TEMP/evidence"
-          mkdir -p "$out/contexts"
-          cd "$root"
-          export PYTHONHASHSEED=0 PYTHONNOUSERSITE=1
-          unset PYTHONPATH PYTHONHOME
-          cases=(known_fuzz roundtrip callback_binding debug_label cleanup_literal)
-          for index in "${!cases[@]}"; do
-            case_name="${cases[$index]}"
-            if (( index % 2 == 0 )); then
-              contexts=(script importable)
-              sides=(baseline candidate)
-            else
-              contexts=(importable script)
-              sides=(candidate baseline)
-            fi
-            for context in "${contexts[@]}"; do
-              for side in "${sides[@]}"; do
-                p="$root/$side-env/bin/python"
-                stem="$out/contexts/$case_name-$context-$side"
-                if [ "$context" = script ]; then
-                  "$p" -B "$root/ghostwriter_generation.py" worker "$case_name" profile > "$stem.json" 2> "$stem.stderr"
-                else
-                  "$p" -B -c 'import sys; from ghostwriter_generation import worker; worker(sys.argv[1], sys.argv[2])' "$case_name" profile > "$stem.json" 2> "$stem.stderr"
-                fi
-              done
-            done
-          done
-          python - "$out" <<'PY'
-          import json
-          import sys
+          python3 -B - <<'PY'
+          import base64
+          import hashlib
+          import os
           from pathlib import Path
-          out = Path(sys.argv[1])
-          rows = []
-          for path in sorted((out / "contexts").glob("*.json")):
-              case, context, side = path.stem.rsplit("-", 2)
-              row = json.loads(path.read_bytes())
-              assert row["case"] == case and row["mode"] == "profile"
-              assert row["profile_calls"] == 40 and row["last_source_matches"]
-              assert row["prefix"].endswith(side + "-env")
-              direct = {}
-              for f in row["functions"]:
-                  if not (f["function"][0].endswith("/ast.py") and f["function"][2] == "parse"):
-                      continue
-                  for caller in f["callers"]:
-                      if caller["function"][0].endswith("/hypothesis/extra/ghostwriter.py"):
-                          direct[caller["function"][2]] = caller["stats"][1]
-              rows.append({"case": case, "context": context, "side": side,
-                           "direct_ast_parse_calls": direct,
-                           "source_sha256": row["source_sha256"]})
-          assert len(rows) == 20
-          (out / "context-summary.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
-          for row in rows:
-              print(row["case"], row["context"], row["side"], row["direct_ast_parse_calls"])
+          import subprocess
+          import tempfile
+          import zipfile
+
+          artifact = int(os.environ["ARTIFACT"])
+          manifest = Path("fork_checks/records/native-archives/artifacts.txt").read_text()
+          assert len(manifest.strip().splitlines()) == 72
+          assert str(artifact) not in {line.split()[1] for line in manifest.splitlines()}
+          with tempfile.TemporaryDirectory() as tmp:
+              path = Path(tmp) / "original.zip"
+              subprocess.run([
+                  "curl", "--fail", "--silent", "--show-error", "--location",
+                  "-H", "Accept: application/vnd.github+json",
+                  "-H", "Authorization: Bearer " + os.environ["GH_TOKEN"],
+                  "-o", str(path),
+                  f"https://api.github.com/repos/jguida941/hypothesis/actions/artifacts/{artifact}/zip",
+              ], check=True)
+              raw = path.read_bytes()
+              sha = hashlib.sha256(raw).hexdigest()
+              blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+              assert len(raw) == int(os.environ["SIZE"])
+              assert sha == os.environ["DIGEST"] and blob == os.environ["BLOB"]
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None
+                  assert len(z.namelist()) == 53
+                  assert z.read("ghostwriter_generation.py") == Path("fork_checks/probes/ghostwriter_generation.py").read_bytes()
+              name = f"fork_checks/records/native-archives/47673995067/{artifact}.zip"
+              payload = base64.b64encode(raw).decode("ascii")
+              print("ARCHIVE_FILE", name, blob, sha, len(raw))
+              for index in range(0, len(payload), 4096):
+                  print("ARCHIVE_PART", name, index // 4096, payload[index:index+4096])
           PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ghostwriter-generation-context-${{ matrix.python }}
-          path: '${{ runner.temp }}/evidence/'
-          if-no-files-found: error
-          retention-days: 90
