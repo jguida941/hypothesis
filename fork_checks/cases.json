@@ -470,5 +470,20 @@
     "issue": 13,
     "role": "control",
     "title": "Mapped callback on a sampled flag"
+  },
+  "test_GW_032_given_strategy_rewritten": {
+    "issue": 39,
+    "role": "defect",
+    "title": "User strategy function named from_type is rewritten"
+  },
+  "test_GW_032_fallback_in_union": {
+    "issue": 39,
+    "role": "defect",
+    "title": "Type variables of the from_type fallback inside a union"
+  },
+  "test_GW_032_given_strategy_controls": {
+    "issue": 39,
+    "role": "control",
+    "title": "Given strategy without type variables, and the fallback as only argument"
   }
 }

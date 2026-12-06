@@ -2546,3 +2546,115 @@ def test_QUAL_001_unprinted_part(preservation_cases):
     check_forms(check_no_unwritten_import, container_cases(preservation_cases, (
         "unprinted_part",
     )))
+
+
+@pytest.fixture
+def given_strategy_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_given_strategy_cases", '''\
+import collections.abc
+import typing
+
+from hypothesis import find, settings, strategies as st
+
+T = typing.TypeVar("T")
+RECEIVED = []
+REGISTERED = []
+
+
+class Box(typing.Generic[T]):
+    pass
+
+
+@st.composite
+def from_type(draw, kind):
+    """A strategy function of the user's own that shares a name with Hypothesis's."""
+    RECEIVED.append(kind)
+    return draw(st.just(kind))
+
+
+def registered_pair(parameter):
+    """A function whose argument resolves to a strategy of the user's, that
+    strategy, and an identical one which Ghostwriter never sees."""
+    class Owner:
+        pass
+
+    processed, untouched = from_type(parameter), from_type(parameter)
+    st.register_type_strategy(Owner, processed)
+    REGISTERED.append(Owner)
+
+    def target(value: Owner):
+        pass
+
+    return target, processed, untouched
+
+
+def received_by(strategy):
+    RECEIVED.clear()
+    find(strategy, lambda value: True, settings=settings(
+        database=None, derandomize=True, max_examples=5, deadline=None))
+    return list(dict.fromkeys(RECEIVED))
+
+
+def observed(strategy):
+    return {
+        "printed": repr(strategy),
+        "through map": received_by(strategy.map(lambda value: value)),
+        "through filter": received_by(strategy.filter(lambda value: True)),
+    }
+
+
+def generator_of_type_variables(value: collections.abc.Generator[T, T, T]) -> None:
+    pass
+
+
+def plain_integer(value: int) -> None:
+    pass
+''')
+    yield module
+    for marker in module.REGISTERED:
+        _global_type_lookup.pop(marker, None)
+    st.from_type.__clear_cache()
+
+
+def check_given_strategy_unchanged(style, module, parameter):
+    target, processed, untouched = module.registered_pair(parameter)
+    ghostwriter.fuzz(target, style=style)
+    assert module.observed(processed) == module.observed(untouched)
+
+
+def check_fallback_argument(style, module, writer, names, expected):
+    source = writer(*(getattr(module, name) for name in names), style=style)
+    given = " ".join(source[source.index("@given("):source.index("def test_")].split())
+    assert expected in given, given
+    assert "[T" not in given, given
+
+
+def test_GW_032_given_strategy_rewritten(given_strategy_cases):
+    module = given_strategy_cases
+    check_forms(check_given_strategy_unchanged, [
+        ("type variable", (module, module.Box[module.T])),
+    ])
+
+
+def test_GW_032_fallback_in_union(given_strategy_cases):
+    module = given_strategy_cases
+    check_forms(check_fallback_argument, [
+        ("shared argument", (
+            module, ghostwriter.equivalent,
+            ("generator_of_type_variables", "plain_integer"),
+            "st.one_of(st.from_type(Generator), st.integers())")),
+    ])
+
+
+def test_GW_032_given_strategy_controls(given_strategy_cases):
+    module = given_strategy_cases
+    check_forms(check_given_strategy_unchanged, [
+        ("concrete parameter", (module, module.Box[int])),
+        ("plain class", (module, module.Box)),
+    ])
+    check_forms(check_fallback_argument, [
+        ("only argument", (module, ghostwriter.fuzz, ("generator_of_type_variables",),
+                           "st.from_type(Generator)")),
+    ])
