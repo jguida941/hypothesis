@@ -17,9 +17,9 @@ from hypothesis.configuration import check_sideeffect_during_initialization
 from hypothesis.internal.conjecture.choice import ChoiceT
 from hypothesis.internal.conjecture.data import ConjectureData
 from hypothesis.internal.reflection import (
+    cached_repr,
     convert_keyword_arguments,
     convert_positional_arguments,
-    describing_leaves,
     get_pretty_function_description,
     repr_call,
 )
@@ -97,7 +97,6 @@ class LazyStrategy(SearchStrategy[Ex]):
     ):
         super().__init__()
         self.__wrapped_strategy: SearchStrategy[Ex] | None = None
-        self.__representation: str | None = None
         self.__force_repr = force_repr
         self.function = function
         self.__args = args
@@ -166,17 +165,12 @@ class LazyStrategy(SearchStrategy[Ex]):
         assert isinstance(w, SearchStrategy), f"{self!r} returned non-strategy {w!r}"
         w.validate()
 
+    @cached_repr
     def __repr__(self) -> str:
-        describing = describing_leaves()
-        if self.__representation is None or describing:
-            representation = self.__call_repr() + "".join(
-                f".{method}({get_pretty_function_description(fn)})"
-                for method, fn, _ in self._transformations
-            )
-            if describing:
-                return representation
-            self.__representation = representation
-        return self.__representation
+        return self.__call_repr() + "".join(
+            f".{method}({get_pretty_function_description(fn)})"
+            for method, fn, _ in self._transformations
+        )
 
     def __call_repr(self) -> str:
         if self.__force_repr is not None:
