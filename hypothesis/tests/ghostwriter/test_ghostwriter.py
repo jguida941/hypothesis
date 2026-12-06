@@ -469,12 +469,43 @@ def evaluate_strategy_source(strategy):
     return eval(source, namespace)
 
 
-def test_union_of_distinct_callbacks_sharing_a_name_keeps_both():
+@pytest.mark.parametrize(
+    "first, second", [(math.sqrt, cmath.sqrt), (cmath.sqrt, math.sqrt)]
+)
+def test_union_of_distinct_callbacks_sharing_a_name_keeps_both(first, second):
     imports, source = ghostwriter._valid_syntax_repr(
-        just(math.sqrt) | just(cmath.sqrt), qualified=True
+        just(first) | just(second) | just(first), qualified=True
     )
-    assert source == "st.one_of(st.just(math.sqrt), st.just(cmath.sqrt))"
+    names = [f"{f.__module__}.sqrt" for f in (first, second)]
+    assert source == f"st.one_of(st.just({names[0]}), st.just({names[1]}))"
     assert imports == {"math", "cmath"}
+
+
+def test_equal_union_members_without_references_are_written_once():
+    imports, source = ghostwriter._valid_syntax_repr(
+        just([1, 2]) | just([1, 2]), qualified=True
+    )
+    assert source == "st.just([1, 2])"
+    assert imports == set()
+
+
+def test_discarded_union_member_does_not_supply_an_import():
+    # Mapped callbacks which share a name are still written identically, so one
+    # member is discarded.  While that remains, its import must not be emitted.
+    imports, source = ghostwriter._valid_syntax_repr(
+        st.integers().map(math.sqrt) | st.integers().map(cmath.sqrt), qualified=True
+    )
+    assert source == "st.integers().map(sqrt)"
+    assert imports == {("math", "sqrt")}
+
+
+@pytest.mark.xfail(strict=True, reason="only fixed sets of values keep identities")
+def test_union_of_mapped_callbacks_sharing_a_name_keeps_both():
+    rebuilt = evaluate_strategy_source(
+        st.integers().map(math.sqrt) | st.integers().map(cmath.sqrt)
+    )
+    packs = [s.wrapped_strategy.pack for s in rebuilt.original_strategies]
+    assert packs == [math.sqrt, cmath.sqrt]
 
 
 def test_repeated_union_member_supplies_one_branch_and_one_import():
