@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 17,
+  "revision": 18,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Review paired results for the newly registered #18, #19 and #21-#24 tests. Reproduce remaining annotation and dependency cases in #22. Keep upstream 4667e406 and the product tree at f43fb15a unchanged; retain original reports, #16 evidence, #15 branch hold and outstanding ZIP archival. Complete #17 measurements before production changes. #13 compatibility/API and upstream-sync qualification and #11 repair review remain open.",
+  "next_action": "Register #22, #25 and #26 annotation and import regressions from run 47614011426; reproduce the remaining dependency cases and add #16 and #20 tests. Original CI ZIPs are retained at b963cc54 on work/compare-001-native-qualification; preserve the #15 branch hold. Keep upstream 4667e406 and product f43fb15a unchanged. Complete #17 measurements before product changes. #13 compatibility/API and upstream-sync qualification and #11 repair review remain open.",
   "next_issue": 11,
-  "comparison_run": "47595499355"
+  "comparison_run": "47613767967"
 }
