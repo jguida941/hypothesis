@@ -2440,12 +2440,14 @@ def any_object(value: object):
 
 
 def hashable(value: collections.abc.Hashable):
-    hash(value)
+    # Not hash(value): Decimal("sNaN") is Hashable and cannot be hashed.
+    assert isinstance(value, collections.abc.Hashable), value
     SEEN.append("hashable")
 
 
 def sized(value: collections.abc.Sized):
-    len(value)
+    # Not len(value): a range longer than sys.maxsize is Sized and len() overflows.
+    assert isinstance(value, collections.abc.Sized), value
     SEEN.append("sized")
 
 
