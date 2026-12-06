@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 31,
+  "revision": 32,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Review paired comparison of the registered #26 external enum strategy and local enum control, retain the original reports and artifacts, and preserve all prior case identities. Reconstruction observations from run 47663315531 are archived on the qualification branch. Then complete #17 controlled generation measurements before selecting production repairs. Preserve separate #34/#35 ownership, Python 3.15 Base64 coverage, #15 branch hold, frozen upstream 4667e406/product f43fb15a, and open #13/#11.",
+  "next_action": "Complete #17 controlled paired generation measurements on frozen upstream 4667e406 and product f43fb15a. Counterbalance isolated-process execution order; separate cold initialization and warmed generation, preserve raw per-case results and profile formatting, representation, import/binding resolution and AST work. Review the smallest responsible correction boundaries using the retained reconstruction observations before any production change. Keep #24/#26/#34/#35 distinct, preserve all prior cases, separate Python 3.15 Base64 coverage and #15 branch hold; #13 and #11 remain open.",
   "next_issue": 11,
-  "comparison_run": "47657114120"
+  "comparison_run": "47668922564"
 }
