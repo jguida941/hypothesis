@@ -1,0 +1,17 @@
+{
+  "schema": "fork.screenshots/v1",
+  "images": [
+    {
+      "file": "pr-5000.png",
+      "source": "https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628",
+      "sha256": "b0caa9ae07b983382de3d03605fa64c94686118ec7412091adaae590e5250c32",
+      "size": 377575
+    },
+    {
+      "file": "pr-5006.png",
+      "source": "https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599",
+      "sha256": "3ed55a2d81017cec23c97e51bed2e4099b153588740d771ea223afac742f7a13",
+      "size": 102106
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+schema = "fork.cases/v1"
+
+[cases]
+test_GW_001_literals = { repository = "fork", issue = 2, role = "defect" }
+test_GW_001_strategy_reference = { repository = "fork", issue = 2, role = "control" }
+test_GW_002_local_binding = { repository = "fork", issue = 3, role = "defect" }
+test_GW_003_distinct_captures = { repository = "fork", issue = 4, role = "defect" }
+test_GW_004_module_prefixes = { repository = "fork", issue = 5, role = "defect" }
+test_GW_005_debug_label = { repository = "fork", issue = 6, role = "defect" }
+test_GW_005_nested_format = { repository = "fork", issue = 6, role = "defect" }
+test_GW_006_cleanup_literals = { repository = "fork", issue = 7, role = "defect" }
+test_GW_007_template_expression = { repository = "fork", issue = 8, role = "defect" }
+test_GW_008_callback_default = { repository = "fork", issue = 9, role = "defect" }
+test_GW_009_user_filter = { repository = "fork", issue = 10, role = "defect" }
+test_OTHER_001_callable_prototype = { repository = "fork", issue = 11, role = "defect" }
+test_SHARED_001_already_upstream = { repository = "upstream", issue = 4992, role = "control" }
+test_EDU_001_explicit_placeholder = { repository = "fork", issue = 13, role = "control" }
+test_EDU_002_known_inference = { repository = "fork", issue = 13, role = "control" }
+test_EDU_003_property_choice = { repository = "fork", issue = 13, role = "control" }

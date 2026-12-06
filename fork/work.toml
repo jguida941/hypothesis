@@ -1,0 +1,6 @@
+schema = "fork.work/v1"
+revision = 1
+selected_issue = 14
+queue = [12, 13]
+comparison_run = 47591005686
+next_action = "Finish ORG-001: publish original screenshots, verify mechanical checks at the actual checkout, and review the scoped PR before returning to comparison qualification."
