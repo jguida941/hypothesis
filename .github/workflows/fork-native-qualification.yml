@@ -1,4 +1,4 @@
-name: Bounded Ghostwriter behavior observations
+name: Ghostwriter dependency and annotation observations
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -10,6 +10,10 @@ jobs:
   observe:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
     timeout-minutes: 15
     env:
       BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
@@ -23,15 +27,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '${{ matrix.python }}'
       - name: Build matched distributions and execute generated tests
         shell: bash
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/seed-probe"
           mkdir -p "$root/evidence"
-          cp fork_checks/probes/ghostwriter_seed_probe.py "$root/"
-          cp "$root/ghostwriter_seed_probe.py" "$root/evidence/"
+          cp fork_checks/probes/ghostwriter_dependency_probe.py "$root/"
+          cp "$root/ghostwriter_dependency_probe.py" "$root/evidence/"
           git worktree add --detach "$root/baseline" "$BASELINE"
           git worktree add --detach "$root/candidate" "$CANDIDATE"
           python -m venv "$root/common"
@@ -44,13 +48,13 @@ jobs:
             "$venv/bin/python" -m pip install -r "$root/evidence/common-dependencies.txt"
             PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$root/evidence/$side-build.log"
             "$venv/bin/python" -m pip freeze > "$root/evidence/$side-freeze.txt"
-            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_seed_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
+            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_dependency_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
           done
           diff -u <(grep -vi '^hypothesis' "$root/evidence/baseline-freeze.txt") <(grep -vi '^hypothesis' "$root/evidence/candidate-freeze.txt")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ghostwriter-seed-observations
+          name: ghostwriter-dependency-observations-${{ matrix.python }}
           path: '${{ runner.temp }}/seed-probe/evidence/'
           if-no-files-found: error
           retention-days: 90
