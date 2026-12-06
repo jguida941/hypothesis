@@ -1,6 +1,6 @@
 # Fork development process
 
-One owner per question. This is a small fork-specific process, adapted from the reviewed Repo Views, CI Hub and SemReview documentation and projection patterns. It does not copy those projects' private workflows or native assurance methods.
+One owner per question. This fork owns its public documentation, work selection and evidence. Private development methods and records remain outside this repository.
 
 | Question | Owner |
 | --- | --- |

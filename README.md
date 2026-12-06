@@ -12,8 +12,6 @@ Testing infrastructure is used to make software quality decisions, not just to t
 
 **Best effort means explicit uncertainty when necessary, not silent corruption of known semantics.**
 
-[![Preserve supported behavior and correct semantic defects.](fork_checks/educational-contract.svg)](MISSION.md)
-
 ## Start here
 
 | Resource | Purpose |
