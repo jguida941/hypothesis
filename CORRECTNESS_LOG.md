@@ -53,7 +53,7 @@ Outputs include `comparison.md`, `comparison.json`, JUnit XML, pytest and build 
 
 ## Educational compatibility and maintenance cost
 
-The [fork's purpose and semantic preservation principle](README.md#why-this-fork-exists) distinguish known information from information Ghostwriter cannot infer. The experiment is not qualified merely because defect cases pass. Explicit TODOs and unknown-type placeholders must remain meaningful, and ordinary generated tests and supported properties must still work.
+The [fork's purpose and semantic preservation principle](MISSION.md#our-design-philosophy) distinguish known information from information Ghostwriter cannot infer. The experiment is not qualified merely because defect cases pass. Explicit TODOs and unknown-type placeholders must remain meaningful, and ordinary generated tests and supported properties must still work.
 
 [QUAL-001 (#13)](https://github.com/jguida941/hypothesis/issues/13) owns the additional positive controls, native regression/compatibility requirements and cost measurements. Compare production and test changes, dependencies and API behavior, generation and CI runtime, and sync/repair effort at pinned revisions. Use the same environments and workload; publish observed deltas, including regressions. No maintenance-cost claim follows from a conflict-free merge alone.
 

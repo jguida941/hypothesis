@@ -2,53 +2,37 @@
   <img src="https://raw.githubusercontent.com/HypothesisWorks/hypothesis/master/brand/dragonfly-rainbow.svg" width="300">
 </div>
 
-# Hypothesis
+# Hypothesis — correctness-focused fork
 
-> An independent, correctness-focused fork of [Hypothesis](https://github.com/HypothesisWorks/hypothesis), initially focused on Ghostwriter. We preserve its educational purpose while correcting reproducible semantic defects.
+An independent fork of [Hypothesis](https://github.com/HypothesisWorks/hypothesis) that tracks upstream and investigates whether known semantic defects can be corrected without sacrificing the original functionality, quality, or maintainability of the library. Our initial focus is Ghostwriter.
 
 ## Why this fork exists
 
-On December 5, 2026, upstream [declined further investment in the outstanding Ghostwriter issues and patches](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628). We are continuing that work here as an experiment in software correctness, not replacing Ghostwriter with another test-generation system.
+On December 5, 2026, upstream [closed outstanding Ghostwriter work](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628) and [declined another contributor's patch](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599). We disagree with treating silent semantic errors as an acceptable consequence of a best-effort educational tool. We believe the same educational goals can be met with more reliable generated tests and proportionate maintenance costs, and intend to demonstrate that with reproducible evidence.
 
-### The rationale we are testing
+**Best effort should mean incomplete when necessary, not silently incorrect when the semantics are already known.**
 
-[![Two excerpts from the December 5 upstream Ghostwriter closure comment: small mistakes were seen as beneficial for getting users to edit generated tests, and further code and CI tests were judged a poor investment.](fork_checks/assets/upstream-rationale-2026-12-05.svg)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628)
+[![Two compatible goals: retain educational scaffolding and correct semantic corruption.](fork_checks/educational-contract.svg)](MISSION.md#our-design-philosophy)
 
-*Source: [Zac-HD's full closure comment on PR #5000](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628), December 5, 2026. The illustration excerpts the comment; it is not a screenshot.*
+## The rationale we are testing
 
-The decision followed recent Ghostwriter maintenance: a [correctness fix for invalid zero-argument generated tests](https://github.com/HypothesisWorks/hypothesis/pull/4883) merged October 14, and [missing type annotations were added](https://github.com/HypothesisWorks/hypothesis/commit/b7d5433251afc9a591bd572b39485a1bff71361b) November 5. The closure establishes a change in investment priorities for the outstanding work, not a permanent ban on future contributions.
+See [our mission and design philosophy](MISSION.md) for the original comments, the tension with upstream's documented behavior, and the standards we hold ourselves to. We preserve TODOs, user-supplied properties, and explicit unknowns; we aim to correct transformations that change known values or executable behavior.
 
-Our question is whether correcting known semantic defects requires sacrificing the original educational design or imposing disproportionate maintenance costs. We retain the same best-effort test-generation approach, explicit gaps for human authorship, supported interfaces and property-based testing goals. We do not require an LLM to replace Ghostwriter. Where the generator has enough information to preserve semantics, it should do so; where it does not, the uncertainty should remain explicit. We evaluate the distinction with executable defect cases, passing educational and compatibility controls, and measured maintenance deltas, not with assumptions about the maintainer's motives.
+## Evidence and development
 
-**Best effort should mean incomplete when necessary, not silently incorrect when the semantics are already known.** A test generator can leave users meaningful work to do without changing the meaning of their code.
-
-[![Ghostwriter's educational purpose and semantic preservation: two compatible goals](fork_checks/educational-contract.svg)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628)
-
-The upstream maintainer [explained the closure](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628) by saying that having small mistakes encouraged immediate user editing and that further Ghostwriter code and CI tests were not a worthwhile investment. We distinguish an explicit gap in inferred information from a defect that silently changes information already available to the generator. We test whether the former can be preserved while the latter is corrected. The statement is historical context, not a promise that upstream will never accept another patch.
-
-This distinction also follows the upstream [description of Ghostwriter's research and educational goals](https://github.com/HypothesisWorks/hypothesis/blob/4667e406e2370db04d307f569294e02ed985a59b/hypothesis/docs/reference/integrations.rst#L14-L49). Our focus is preserving those goals, not replacing Hypothesis or asserting a personal motive.
-
-| Intentional educational limitations we preserve | Semantic defects we aim to correct |
+| Resource | Purpose |
 | --- | --- |
-| Explicit TODOs for unknown strategies | Changing known literal values |
-| Placeholders for missing information | Changing local or captured name bindings |
-| Assertions and properties for the user to supply | Changing callback results or format metadata |
-| Limited inference of semantic properties | Removing user operations or producing misleading failures |
+| [Mission](MISSION.md) | Principles, upstream context, and our falsifiable research question |
+| [Correctness comparison](CORRECTNESS_LOG.md) | Revision-pinned outcomes and reproduction instructions |
+| [Issue tracker](https://github.com/jguida941/hypothesis/issues) | Defects, scope, and acceptance decisions |
+| [Comparison cases](fork_checks/test_correctness.py) · [runner](fork_checks/compare.py) | Identical tests against both revisions |
+| [Qualification #13](https://github.com/jguida941/hypothesis/issues/13) | Educational compatibility, native regression checks, and maintenance costs |
 
-For example, for a parameter annotated as `Literal["text", "binary"]`, the generated strategy must draw the declared values, not `"st.text"` or `"st.binary"`. This is a preservation requirement, not a request to infer a new property. See [GW-001](https://github.com/jguida941/hypothesis/issues/2) for the reproduction and repair.
+A merged patch is not a verified correction. See the comparison log for measured results and unresolved cases; compatibility and cost parity are objectives, not established guarantees.
 
-## How we demonstrate the difference
+The `master` branch remains the upstream-only comparison baseline. The `integration/ghostwriter-correctness` branch contains the fork changes. `pip install hypothesis` installs the upstream release; evaluate this fork using the [pinned comparison instructions](CORRECTNESS_LOG.md#reproduce-the-comparison).
 
-We run identical public-API checks against pinned upstream and fork revisions. A correction must reproduce the specific upstream defect, satisfy the same contract in the fork, and preserve supported behavior. Positive controls cover intentional scaffolding, ordinary inference and generated properties; native regression tests check broader compatibility. Changes should be narrow, require no unnecessary dependencies, and minimize divergence from upstream.
-
-- [Correctness comparison and reproduction instructions](CORRECTNESS_LOG.md): observed results, revision identities and run evidence.
-- [Fork issues](https://github.com/jguida941/hypothesis/issues): individual defects, reproductions, repair scope and acceptance.
-- [Shared executable cases](fork_checks/test_correctness.py) and [comparison runner](fork_checks/compare.py): same checks on both implementations.
-- [Educational compatibility and maintenance-cost qualification](https://github.com/jguida941/hypothesis/issues/13): verify the original purpose remains intact and measure the cost of the changes.
-
-We do not equate a merged patch with a verified fix, claim universal correctness, or assume maintenance is free. Qualification status is recorded in the comparison, including failures and blocked runs. The goal is measurable correctness improvement with a proportionate maintenance burden.
-
-The fork's `master` branch is reserved for the upstream-only baseline; this integration branch contains the fork changes. The original upstream project description and resources follow.
+## Original project
 
 * [Website](https://hypothesis.works/)
 * [Documentation](https://hypothesis.readthedocs.io/en/latest/)
@@ -82,14 +66,4 @@ fails with the simplest possible failing test case:
 Failing test case: test_matches_builtin(ls=[0, 0])
 ```
 
-### Installation (upstream)
-
-The following command installs the upstream release, not this fork. To evaluate the fork, use the revision-pinned build instructions in the [correctness comparison](CORRECTNESS_LOG.md).
-
-To install upstream Hypothesis:
-
-```
-pip install hypothesis
-```
-
-There are also [optional extras available](https://hypothesis.readthedocs.io/en/latest/extras.html).
+For upstream installation and optional extras, see the [official documentation](https://hypothesis.readthedocs.io/en/latest/extras.html).
