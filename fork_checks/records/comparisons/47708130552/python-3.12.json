@@ -1,0 +1,810 @@
+{
+  "python": "3.12.16 (main, Oct 26 2026, 02:48:44) [GCC 15.2.0]",
+  "suite_sha256": "329a66fe64363155181d0ee8079c255a317c4fa51534cae09d6b083039091129",
+  "baseline": {
+    "revision": "4667e406e2370db04d307f569294e02ed985a59b",
+    "complete": true,
+    "tests": {
+      "test_GW_001_literals": {
+        "status": "FAIL",
+        "message": "AssertionError: st.lists()\nassert 'st.lists()' in ('text', 'binary', 'lists()')\nFailing test case: test_fuzz_takes_modes(\n    mode='st.lists()',  # or any other generated value\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AEEA') as a decorator on your test function"
+      },
+      "test_GW_001_strategy_reference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_002_local_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: <function text at 0x7c961d2434c0>\nassert <function text at 0x7c961d2434c0> == 1\n +  where <function text at 0x7c961d2434c0> = <function <lambda> at 0x7c9615760900>()\nFailing test case: test_fuzz_takes_callback(\n    callback=lambda text=1: <unknown>,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_003_distinct_captures": {
+        "status": "FAIL",
+        "message": "AssertionError: {<module 'fractions' from '/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/fractions.py'>}\nassert {<module 'fra...ractions.py'>} == {<function fr...ractions.py'>}\n  \n  Extra items in the right set:\n  <function fractions at 0x7c961d19d4e0>\n  \n  Full diff: (-: missing in left side, +: extra in left side)\n    {\n  -     <function fractions at 0x7c961d19d4e0>,\n        <module 'fractions' from '/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/fractions.py'>,\n    }"
+      },
+      "test_GW_004_module_prefixes": {
+        "status": "FAIL",
+        "message": "AssertionError: marker\nassert 'marker' == 'builtins.marker'\n  \n  - builtins.marker\n  + marker\nFailing test case: test_fuzz_takes_prefix(\n    value='marker',\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_005_debug_label": {
+        "status": "FAIL",
+        "message": "AssertionError: len(xs)=1\nassert 'len(xs)=1' == 'builtins.len(xs)=1'\n  \n  - builtins.len(xs)=1\n  + len(xs)=1\nFailing test case: test_fuzz_takes_debug(\n    callback=lambda xs: <unknown>,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_005_nested_format": {
+        "status": "FAIL",
+        "message": "AssertionError: assert 'len([])=0|(l...len([1, 2])=2' == 'builtins.len...len([1, 2])=2'\n  \n  - builtins.len([])=0|(builtins.len([1]) \n  + len([])=0|(len([1]) \n  - ) = 1|builtins.len([1, 2])=2\n  ?       ---------\n  + ) = 1|len([1, 2])=2\nFailing test case: test_fuzz_takes_nested_debug(\n    callback=lambda obj: <unknown>,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_006_cleanup_literals": {
+        "status": "FAIL",
+        "message": "AssertionError: \nassert '' == '.filter(_can_hash)'\n  \n  - .filter(_can_hash)\nFailing test case: test_fuzz_takes_cleanup(\n    a='',\n    b='lambda x: ...)',\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_007_template_expression": {
+        "status": "SKIP",
+        "message": "requires Python 3.14 template strings"
+      },
+      "test_GW_008_callback_default": {
+        "status": "FAIL",
+        "message": "hypothesis.errors.Unsatisfiable: Cannot generate test cases from empty strategy: callback=nothing()"
+      },
+      "test_GW_009_user_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: (<class 'filter_example.Result'>, [<class 'filter_example.Result'>])\nFailing test case: test_fuzz_target(\n    item=filter_example.Result,\n    items=[filter_example.Result],\n    predicate=_can_hash,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_OTHER_001_callable_prototype": {
+        "status": "FAIL",
+        "message": "AttributeError: 'Callback' object has no attribute '__name__'. Did you mean: '__ne__'?\nwhile generating 'callback' from functions(like=<test_correctness.test_OTHER_001_callable_prototype.<locals>.Callback object at 0x7c961c395310>, returns=just(b'generated'))"
+      },
+      "test_SHARED_001_already_upstream": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_001_explicit_placeholder": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_002_known_inference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_003_property_choice": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_roundtrip_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/valid: AssertionError: ('2', 2)\n  pytest/invalid: Failed: DID NOT RAISE AssertionError\n  unittest/valid: AssertionError: '2' != 2\n  unittest/invalid: Failed: DID NOT RAISE AssertionError\nassert not [\"pytest/valid: AssertionError: ('2', 2)\", 'pytest/invalid: Failed: DID NOT RAISE AssertionError', \"unittest/valid: AssertionError: '2' != 2\", 'unittest/invalid: Failed: DID NOT RAISE AssertionError']"
+      },
+      "test_GW_011_roundtrip_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_idempotent_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/result: AssertionError: ('configuration changed', 2)\n  unittest/result: AssertionError: ('configuration changed', 2)\nassert not [\"pytest/result: AssertionError: ('configuration changed', 2)\", \"unittest/result: AssertionError: ('configuration changed', 2)\"]"
+      },
+      "test_GW_011_idempotent_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_equivalent_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/result: AssertionError: (3, 4)\n  unittest/result: AssertionError: 3 != 4\nassert not ['pytest/result: AssertionError: (3, 4)', 'unittest/result: AssertionError: 3 != 4']"
+      },
+      "test_GW_011_equivalent_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_exception_locals": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/exc_type: AssertionError: [{'function': 'first_exc_type_return', 'argument_type': 'builtins.int', 'argument_repr': '7', 'argument_matches': True...': 'second_exc_type_return', 'argument_type': 'builtins.NoneType', 'argument_repr': 'None', 'argument_matches': False}]\n  assert False\n   +  where False = all(<generator object check_error_equivalence.<locals>.<genexpr> at 0x7c961d1692f0>)\n[+12 more lines; full report in element text]"
+      },
+      "test_GW_011_exception_local_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_012_module_shadow": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/module: AttributeError: 'int' object has no attribute 'module_collision'\n  unittest/module: AttributeError: 'int' object has no attribute 'module_collision'\nassert not [\"pytest/module: AttributeError: 'int' object has no attribute 'module_collision'\", \"unittest/module: AttributeError: 'int' object has no attribute 'module_collision'\"]"
+      },
+      "test_GW_012_module_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_012_global_shadow": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/target: AssertionError: Equivalent functions rejected: DID NOT RAISE TypeError\n  assert DID NOT RAISE TypeError is None\n  pytest/type: TypeError: 'int' object is not callable\n  pytest/Exception: TypeError: catching classes that do not inherit from BaseException is not allowed\n  pytest/pytest: AttributeError: 'int' object has no attribute 'raises'\n  unittest/target: AssertionError: Equivalent functions rejected: TypeError not raised\n[+4 more lines; full report in element text]"
+      },
+      "test_GW_012_global_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_014_exact_exception_type": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/base_child: AssertionError: Different outcomes accepted\n  assert None is not None\n  pytest/base_child_base: AssertionError: Different outcomes accepted\n  assert None is not None\n  pytest/base_base_child: AssertionError: Different outcomes accepted\n  assert None is not None\n  unittest/base_child: AssertionError: Different outcomes accepted\n  assert None is not None\n  unittest/base_child_base: AssertionError: Different outcomes accepted\n  assert None is not None\n[+3 more lines; full report in element text]"
+      },
+      "test_GW_014_exception_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_015_fractional_metadata": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\n  unittest/fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\nassert not ['pytest/fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input', 'unittest/fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input']"
+      },
+      "test_GW_015_annotation_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_016_nested_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/list: NameError: name 're' is not defined\n  pytest/tuple: NameError: name 're' is not defined\n  pytest/dict: NameError: name 're' is not defined\n  pytest/key: NameError: name 're' is not defined\n  pytest/deep: NameError: name 're' is not defined\n  pytest/set: NameError: name 're' is not defined\n  pytest/frozenset: NameError: name 're' is not defined\n  unittest/list: NameError: name 're' is not defined\n  unittest/tuple: NameError: name 're' is not defined\n[+6 more lines; full report in element text]"
+      },
+      "test_GW_016_import_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_017_same_name_callbacks": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/math_cmath: AssertionError: ['math.sqrt', 'math.sqrt']\n  assert {'math.sqrt'} == {'cmath.sqrt', 'math.sqrt'}\n    \n    Extra items in the right set:\n    'cmath.sqrt'\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n    -     'cmath.sqrt',\n          'math.sqrt',\n      }\n  pytest/cmath_math: AssertionError: ['cmath.sqrt', 'cmath.sqrt']\n  assert {'cmath.sqrt'} == {'cmath.sqrt', 'math.sqrt'}\n    \n    Extra items in the right set:\n    'math.sqrt'\n[+29 more lines; full report in element text]"
+      },
+      "test_GW_017_callback_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_015_nested_metadata": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/nested_fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\n  unittest/nested_fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\nassert not ['pytest/nested_fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input', 'unittest/nested_fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input']"
+      },
+      "test_GW_015_nested_metadata_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_015_enum_annotations": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/enum: ModuleNotFoundError: No module named 'Colour'\n  pytest/intenum: AssertionError: (typing.Literal[1], typing.Literal[<Code.ONE: 1>])\n  assert False\n   +  where False = all(<generator object check_enum_annotation.<locals>.<genexpr> at 0x7c961c0d1d50>)\n  unittest/enum: ModuleNotFoundError: No module named 'Colour'\n  unittest/intenum: AssertionError: (typing.Literal[1], typing.Literal[<Code.ONE: 1>])\n  assert False\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_015_enum_annotation_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_018_nested_constructor": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/nested: NameError: name 'Nested' is not defined\n  unittest/nested: NameError: name 'Nested' is not defined\nassert not [\"pytest/nested: NameError: name 'Nested' is not defined\", \"unittest/nested: NameError: name 'Nested' is not defined\"]"
+      },
+      "test_GW_018_constructor_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_019_flag_import": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/regex_flag: NameError: name 're' is not defined\n  unittest/regex_flag: NameError: name 're' is not defined\nassert not [\"pytest/regex_flag: NameError: name 're' is not defined\", \"unittest/regex_flag: NameError: name 're' is not defined\"]"
+      },
+      "test_GW_019_flag_import_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_013_binary_operand_identity": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/distinct_captures: NameError: name 'fractions' is not defined\n  unittest/distinct_captures: NameError: name 'fractions' is not defined\nassert not [\"pytest/distinct_captures: NameError: name 'fractions' is not defined\", \"unittest/distinct_captures: NameError: name 'fractions' is not defined\"]"
+      },
+      "test_GW_013_binary_operand_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_010_default_identity": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\n  unittest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\nassert not [\"pytest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\", \"unittest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\"]"
+      },
+      "test_GW_010_default_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_018_method_owners": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/static_callback: NameError: name 'convert' is not defined\n  pytest/nested_static_callback: NameError: name 'convert' is not defined\n  pytest/class_callback: NameError: name 'class_convert' is not defined\n  unittest/static_callback: NameError: name 'convert' is not defined\n  unittest/nested_static_callback: NameError: name 'convert' is not defined\n  unittest/class_callback: NameError: name 'class_convert' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_018_method_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_019_value_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/decimal_value: NameError: name 'Decimal' is not defined\n  pytest/fraction_value: NameError: name 'Fraction' is not defined\n  pytest/date_value: NameError: name 'datetime' is not defined\n  pytest/path_value: NameError: name 'PurePosixPath' is not defined\n  unittest/decimal_value: NameError: name 'Decimal' is not defined\n  unittest/fraction_value: NameError: name 'Fraction' is not defined\n  unittest/date_value: NameError: name 'datetime' is not defined\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_020_generic_values": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/generic_builtin: AssertionError: ('unexpected default', <class 'type'>, <class 'list'>)\n  pytest/generic_typing: NameError: name 'List' is not defined\n  pytest/typing_union: NameError: name 'Union' is not defined\n  unittest/generic_builtin: AssertionError: ('unexpected default', <class 'type'>, <class 'list'>)\n  unittest/generic_typing: NameError: name 'List' is not defined\n  unittest/typing_union: NameError: name 'Union' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_020_pipe_union_value": {
+        "status": "SKIP",
+        "message": "the observed pipe-union failure requires Python 3.14 or later"
+      },
+      "test_GW_020_type_value_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_021_partial_default": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/partial_callback: NameError: name 'functools' is not defined\n  unittest/partial_callback: NameError: name 'functools' is not defined\nassert not [\"pytest/partial_callback: NameError: name 'functools' is not defined\", \"unittest/partial_callback: NameError: name 'functools' is not defined\"]"
+      },
+      "test_GW_022_container_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/tuple_fixed: NameError: name 'Payload' is not defined\n  pytest/dict_values: NameError: name 'Payload' is not defined\n  pytest/tuple_registered: NameError: name 'Payload' is not defined\n  pytest/dict_registered: NameError: name 'Payload' is not defined\n  unittest/tuple_fixed: NameError: name 'Payload' is not defined\n  unittest/dict_values: NameError: name 'Payload' is not defined\n  unittest/tuple_registered: NameError: name 'Payload' is not defined\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_022_container_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_023_fixed_dictionary": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/fixed_registered: TypeError: unhashable type: 'dict'\n  unittest/fixed_registered: TypeError: unhashable type: 'dict'\nassert not [\"pytest/fixed_registered: TypeError: unhashable type: 'dict'\", \"unittest/fixed_registered: TypeError: unhashable type: 'dict'\"]"
+      },
+      "test_GW_024_named_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/named_filter: NameError: name 'positive' is not defined\n  unittest/named_filter: NameError: name 'positive' is not defined\nassert not [\"pytest/named_filter: NameError: name 'positive' is not defined\", \"unittest/named_filter: NameError: name 'positive' is not defined\"]"
+      },
+      "test_GW_024_callback_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_021_partial_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/partial_filter: NameError: name 'functools' is not defined\n  unittest/partial_filter: NameError: name 'functools' is not defined\nassert not [\"pytest/partial_filter: NameError: name 'functools' is not defined\", \"unittest/partial_filter: NameError: name 'functools' is not defined\"]"
+      },
+      "test_GW_021_partial_keyword_value": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/bound_keyword: NameError: name 'functools' is not defined\n  unittest/bound_keyword: NameError: name 'functools' is not defined\nassert not [\"pytest/bound_keyword: NameError: name 'functools' is not defined\", \"unittest/bound_keyword: NameError: name 'functools' is not defined\"]"
+      },
+      "test_GW_023_plain_optional_fixed": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/plain_fixed: TypeError: unhashable type: 'dict'\n  pytest/optional_fixed: TypeError: unhashable type: 'dict'\n  unittest/plain_fixed: TypeError: unhashable type: 'dict'\n  unittest/optional_fixed: TypeError: unhashable type: 'dict'\n[+1 more line; full report in element text]"
+      },
+      "test_GW_023_dictionary_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_024_combined_predicates": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/combined: NameError: name 'positive' is not defined\n  unittest/combined: NameError: name 'positive' is not defined\nassert not [\"pytest/combined: NameError: name 'positive' is not defined\", \"unittest/combined: NameError: name 'positive' is not defined\"]"
+      },
+      "test_GW_024_retained_predicate_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_025_retained_sampled_predicates": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/sampled: NameError: name 'odd' is not defined\n  pytest/just: NameError: name 'odd' is not defined\n  unittest/sampled: NameError: name 'odd' is not defined\n  unittest/just: NameError: name 'odd' is not defined\nassert not [\"pytest/sampled: NameError: name 'odd' is not defined\", \"pytest/just: NameError: name 'odd' is not defined\", \"unittest/sampled: NameError: name 'odd' is not defined\", \"unittest/just: NameError: name 'odd' is not defined\"]"
+      },
+      "test_GW_022_wrapper_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/shared_payload: NameError: name 'Payload' is not defined\n  pytest/recursive_named: NameError: name 'extend_list' is not defined\n  pytest/recursive_payload: NameError: name 'Payload' is not defined\n  unittest/shared_payload: NameError: name 'Payload' is not defined\n  unittest/recursive_named: NameError: name 'extend_list' is not defined\n  unittest/recursive_payload: NameError: name 'Payload' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_022_wrapper_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_023_unhashable_constructor_args": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/permutation_list: TypeError: unhashable type: 'list'\n  pytest/regex_alphabet_list: TypeError: unhashable type: 'list'\n  unittest/permutation_list: TypeError: unhashable type: 'list'\n  unittest/regex_alphabet_list: TypeError: unhashable type: 'list'\n[+1 more line; full report in element text]"
+      },
+      "test_GW_023_hashable_constructor_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_026_regex_transforms": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/regex_map: NameError: name 'uppercase' is not defined\n  pytest/regex_filter: NameError: name 'only_a' is not defined\n  unittest/regex_map: NameError: name 'uppercase' is not defined\n  unittest/regex_filter: NameError: name 'only_a' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_026_regex_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_027_sampled_domain": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/sample_513: AssertionError: ('generated sampled domain changed', 'missing', {('int', 512)}, 'extra', {('ellipsis',)})\n  assert {('ellipsis',...int', 4), ...} == {('int', 0), ...int', 5), ...}\n    \n    Extra items in the left set:\n    ('ellipsis',)\n    Extra items in the right set:\n    ('int', 512)\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n          (\n    +         'ellipsis',\n    +     ),\n    +     (\n              'int',\n              0,\n[+12391 more lines; full report in element text]"
+      },
+      "test_GW_027_sampled_domain_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_028_sampled_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/same_name: AssertionError: ('generated sampled domain changed', 'missing', {('cmath.sqrt',)}, 'extra', set())\n  assert {('math.sqrt',)} == {('cmath.sqrt...'math.sqrt',)}\n    \n    Extra items in the right set:\n    ('cmath.sqrt',)\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n    -     (\n    -         'cmath.sqrt',\n    -     ),\n          (\n              'math.sqrt',\n          ),\n      }\n[+16 more lines; full report in element text]"
+      },
+      "test_GW_028_sampled_binding_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_019_external_enum_import": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/external_enum: NameError: name 'http' is not defined\n  unittest/external_enum: NameError: name 'http' is not defined\nassert not [\"pytest/external_enum: NameError: name 'http' is not defined\", \"unittest/external_enum: NameError: name 'http' is not defined\"]"
+      },
+      "test_GW_019_external_enum_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_031_annotation_order": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/against set order: AssertionError: ('equivalent', 'given', ('takes_high', 'takes_low'), 'wrote', ['Low', 'High'])\n  assert ['Low', 'High'] == ['High', 'Low']\n    \n    At index 0 diff: 'Low' != 'High'\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      [\n    +     'Low',\n          'High',\n    -     'Low',\n      ]\n  unittest/against set order: AssertionError: ('equivalent', 'given', ('takes_high', 'takes_low'), 'wrote', ['Low', 'High'])\n[+11 more lines; full report in element text]"
+      },
+      "test_GW_031_annotation_order_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_029_none_class": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/type_variable: NameError: name 'NoneType' is not defined\n  pytest/list_of_type_variable: NameError: name 'NoneType' is not defined\n  pytest/generic_class: NameError: name 'NoneType' is not defined\n  pytest/none_class_default: NameError: name 'NoneType' is not defined\n  unittest/type_variable: NameError: name 'NoneType' is not defined\n  unittest/list_of_type_variable: NameError: name 'NoneType' is not defined\n[+3 more lines; full report in element text]"
+      },
+      "test_GW_029_none_class_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_030_generic_alias": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/generic_alias: NameError: name 'T' is not defined\n  unittest/generic_alias: NameError: name 'T' is not defined\nassert not [\"pytest/generic_alias: NameError: name 'T' is not defined\", \"unittest/generic_alias: NameError: name 'T' is not defined\"]"
+      },
+      "test_GW_030_generic_alias_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_028_module_composition": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/same name: AssertionError: ('composed module', {'first': {<built-in function sqrt>}, 'second': {<built-in function sqrt>}})\n  assert {'first': {<b...nction sqrt>}} == {'first': {<b...nction sqrt>}}\n    \n    Omitting 1 identical items, use -vv to show\n    Differing items:\n    {'second': {<built-in function sqrt>}} != {'second': {<built-in function sqrt>}}\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n          'first': {\n[+23 more lines; full report in element text]"
+      },
+      "test_GW_028_module_composition_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_QUAL_001_placeholder_like_literal": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_QUAL_001_unwritable_annotations": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_QUAL_001_plainly_printed_strategy": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_025_sampled_enum_transform": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/copied_color: NameError: name 'copy' is not defined\n  unittest/copied_color: NameError: name 'copy' is not defined\nassert not [\"pytest/copied_color: NameError: name 'copy' is not defined\", \"unittest/copied_color: NameError: name 'copy' is not defined\"]"
+      },
+      "test_QUAL_001_sampled_flag_transform": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_022_shared_strategy_function": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/shared_domain: NameError: name 'domains' is not defined\n  unittest/shared_domain: NameError: name 'domains' is not defined\nassert not [\"pytest/shared_domain: NameError: name 'domains' is not defined\", \"unittest/shared_domain: NameError: name 'domains' is not defined\"]"
+      },
+      "test_QUAL_001_unprinted_part": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_032_given_strategy_rewritten": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/type variable: AssertionError: assert {'printed': '..._cases.Box'>]} == {'printed': '...ases.Box[~T]]}\n    \n    Differing items:\n    {'printed': 'from_type(Box)'} != {'printed': 'from_type(gw_given_strategy_cases.Box[T])'}\n    {'through map': [<class 'gw_given_strategy_cases.Box'>]} != {'through map': [gw_given_strategy_cases.Box[~T]]}\n    {'through filter': [<class 'gw_given_strategy_cases.Box'>]} != {'through filter': [gw_given_strategy_cases.Box[~T]]}\n    \n[+42 more lines; full report in element text]"
+      },
+      "test_GW_032_fallback_in_union": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/shared argument: AssertionError: @given( value=st.one_of(st.from_type(collections.abc.Generator[~T, ~T, ~T]), st.integers()) )\n  assert 'st.one_of(st.from_type(Generator), st.integers())' in '@given( value=st.one_of(st.from_type(collections.abc.Generator[~T, ~T, ~T]), st.integers()) )'\n  unittest/shared argument: AssertionError: @given( value=st.one_of( st.from_type(collections.abc.Generator[~T, ~T, ~T]), st.integers() ) )\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_032_given_strategy_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_033_shared_argument_collapse": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/unresolved first: AssertionError: @given(value=st.nothing())\n  assert False\n  pytest/unresolved second: AssertionError: @given(value=st.nothing())\n  assert False\n  unittest/unresolved first: AssertionError: @given(value=st.nothing())\n  assert False\n  unittest/unresolved second: AssertionError: @given(value=st.nothing())\n  assert False\n[+1 more line; full report in element text]"
+      },
+      "test_GW_033_shared_argument_controls": {
+        "status": "PASS",
+        "message": ""
+      }
+    },
+    "pytest_exit": 1
+  },
+  "candidate": {
+    "revision": "e095c8e960ace38f9dda1246b3b89085f4285c12",
+    "complete": true,
+    "tests": {
+      "test_GW_001_literals": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_001_strategy_reference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_002_local_binding": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_003_distinct_captures": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_004_module_prefixes": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_005_debug_label": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_005_nested_format": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_006_cleanup_literals": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_007_template_expression": {
+        "status": "SKIP",
+        "message": "requires Python 3.14 template strings"
+      },
+      "test_GW_008_callback_default": {
+        "status": "FAIL",
+        "message": "hypothesis.errors.Unsatisfiable: Cannot generate test cases from empty strategy: callback=nothing()"
+      },
+      "test_GW_009_user_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: (<class 'filter_example.Result'>, [<class 'filter_example.Result'>])\nFailing test case: test_fuzz_target(\n    item=filter_example.Result,\n    items=[filter_example.Result],\n    predicate=_can_hash,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_OTHER_001_callable_prototype": {
+        "status": "FAIL",
+        "message": "AttributeError: 'Callback' object has no attribute '__name__'. Did you mean: '__ne__'?\nwhile generating 'callback' from functions(like=<test_correctness.test_OTHER_001_callable_prototype.<locals>.Callback object at 0x7c93b150d9a0>, returns=just(b'generated'))"
+      },
+      "test_SHARED_001_already_upstream": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_001_explicit_placeholder": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_002_known_inference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_003_property_choice": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_roundtrip_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/valid: AssertionError: ('2', 2)\n  pytest/invalid: Failed: DID NOT RAISE AssertionError\n  unittest/valid: AssertionError: '2' != 2\n  unittest/invalid: Failed: DID NOT RAISE AssertionError\nassert not [\"pytest/valid: AssertionError: ('2', 2)\", 'pytest/invalid: Failed: DID NOT RAISE AssertionError', \"unittest/valid: AssertionError: '2' != 2\", 'unittest/invalid: Failed: DID NOT RAISE AssertionError']"
+      },
+      "test_GW_011_roundtrip_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_idempotent_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/result: AssertionError: ('configuration changed', 2)\n  unittest/result: AssertionError: ('configuration changed', 2)\nassert not [\"pytest/result: AssertionError: ('configuration changed', 2)\", \"unittest/result: AssertionError: ('configuration changed', 2)\"]"
+      },
+      "test_GW_011_idempotent_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_equivalent_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/result: AssertionError: (3, 4)\n  unittest/result: AssertionError: 3 != 4\nassert not ['pytest/result: AssertionError: (3, 4)', 'unittest/result: AssertionError: 3 != 4']"
+      },
+      "test_GW_011_equivalent_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_011_exception_locals": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/exc_type: AssertionError: [{'function': 'first_exc_type_return', 'argument_type': 'builtins.int', 'argument_repr': '7', 'argument_matches': True...': 'second_exc_type_return', 'argument_type': 'builtins.NoneType', 'argument_repr': 'None', 'argument_matches': False}]\n  assert False\n   +  where False = all(<generator object check_error_equivalence.<locals>.<genexpr> at 0x7c93b1b8f6b0>)\n[+12 more lines; full report in element text]"
+      },
+      "test_GW_011_exception_local_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_012_module_shadow": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/module: AttributeError: 'int' object has no attribute 'module_collision'\n  unittest/module: AttributeError: 'int' object has no attribute 'module_collision'\nassert not [\"pytest/module: AttributeError: 'int' object has no attribute 'module_collision'\", \"unittest/module: AttributeError: 'int' object has no attribute 'module_collision'\"]"
+      },
+      "test_GW_012_module_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_012_global_shadow": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/target: AssertionError: Equivalent functions rejected: DID NOT RAISE TypeError\n  assert DID NOT RAISE TypeError is None\n  pytest/type: TypeError: 'int' object is not callable\n  pytest/Exception: TypeError: catching classes that do not inherit from BaseException is not allowed\n  pytest/pytest: AttributeError: 'int' object has no attribute 'raises'\n  unittest/target: AssertionError: Equivalent functions rejected: TypeError not raised\n[+4 more lines; full report in element text]"
+      },
+      "test_GW_012_global_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_014_exact_exception_type": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/base_child: AssertionError: Different outcomes accepted\n  assert None is not None\n  pytest/base_child_base: AssertionError: Different outcomes accepted\n  assert None is not None\n  pytest/base_base_child: AssertionError: Different outcomes accepted\n  assert None is not None\n  unittest/base_child: AssertionError: Different outcomes accepted\n  assert None is not None\n  unittest/base_child_base: AssertionError: Different outcomes accepted\n  assert None is not None\n[+3 more lines; full report in element text]"
+      },
+      "test_GW_014_exception_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_015_fractional_metadata": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\n  unittest/fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\nassert not ['pytest/fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input', 'unittest/fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input']"
+      },
+      "test_GW_015_annotation_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_016_nested_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/list: NameError: name 're' is not defined\n  pytest/tuple: NameError: name 're' is not defined\n  pytest/dict: NameError: name 're' is not defined\n  pytest/key: NameError: name 're' is not defined\n  pytest/deep: NameError: name 're' is not defined\n  pytest/set: NameError: name 're' is not defined\n  pytest/frozenset: NameError: name 're' is not defined\n  unittest/list: NameError: name 're' is not defined\n  unittest/tuple: NameError: name 're' is not defined\n[+6 more lines; full report in element text]"
+      },
+      "test_GW_016_import_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_017_same_name_callbacks": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/math_cmath: AssertionError: ['math.sqrt', 'math.sqrt']\n  assert {'math.sqrt'} == {'cmath.sqrt', 'math.sqrt'}\n    \n    Extra items in the right set:\n    'cmath.sqrt'\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n    -     'cmath.sqrt',\n          'math.sqrt',\n      }\n  pytest/cmath_math: AssertionError: ['cmath.sqrt', 'cmath.sqrt']\n  assert {'cmath.sqrt'} == {'cmath.sqrt', 'math.sqrt'}\n    \n    Extra items in the right set:\n    'math.sqrt'\n[+29 more lines; full report in element text]"
+      },
+      "test_GW_017_callback_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_015_nested_metadata": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/nested_fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\n  unittest/nested_fractional: InvalidInput: cannot parse: 5:7\n      import 0\n            ^\n  ParseError: bad input\nassert not ['pytest/nested_fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input', 'unittest/nested_fractional: InvalidInput: cannot parse: 5:7\\n    import 0\\n          ^\\nParseError: bad input']"
+      },
+      "test_GW_015_nested_metadata_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_015_enum_annotations": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/enum: ModuleNotFoundError: No module named 'Colour'\n  pytest/intenum: AssertionError: (typing.Literal[1], typing.Literal[<Code.ONE: 1>])\n  assert False\n   +  where False = all(<generator object check_enum_annotation.<locals>.<genexpr> at 0x7c93b0931c60>)\n  unittest/enum: ModuleNotFoundError: No module named 'Colour'\n  unittest/intenum: AssertionError: (typing.Literal[1], typing.Literal[<Code.ONE: 1>])\n  assert False\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_015_enum_annotation_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_018_nested_constructor": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/nested: NameError: name 'Nested' is not defined\n  unittest/nested: NameError: name 'Nested' is not defined\nassert not [\"pytest/nested: NameError: name 'Nested' is not defined\", \"unittest/nested: NameError: name 'Nested' is not defined\"]"
+      },
+      "test_GW_018_constructor_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_019_flag_import": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/regex_flag: NameError: name 're' is not defined\n  unittest/regex_flag: NameError: name 're' is not defined\nassert not [\"pytest/regex_flag: NameError: name 're' is not defined\", \"unittest/regex_flag: NameError: name 're' is not defined\"]"
+      },
+      "test_GW_019_flag_import_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_013_binary_operand_identity": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/distinct_captures: NameError: name 'fractions' is not defined\n  unittest/distinct_captures: NameError: name 'fractions' is not defined\nassert not [\"pytest/distinct_captures: NameError: name 'fractions' is not defined\", \"unittest/distinct_captures: NameError: name 'fractions' is not defined\"]"
+      },
+      "test_GW_013_binary_operand_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_010_default_identity": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\n  unittest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\nassert not [\"pytest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\", \"unittest/sentinel: AssertionError: ('unexpected default', <class 'list'>, ['NOT SPECIFIED'])\"]"
+      },
+      "test_GW_010_default_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_018_method_owners": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/static_callback: NameError: name 'convert' is not defined\n  pytest/nested_static_callback: NameError: name 'convert' is not defined\n  pytest/class_callback: NameError: name 'class_convert' is not defined\n  unittest/static_callback: NameError: name 'convert' is not defined\n  unittest/nested_static_callback: NameError: name 'convert' is not defined\n  unittest/class_callback: NameError: name 'class_convert' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_018_method_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_019_value_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/decimal_value: NameError: name 'Decimal' is not defined\n  pytest/fraction_value: NameError: name 'Fraction' is not defined\n  pytest/date_value: NameError: name 'datetime' is not defined\n  pytest/path_value: NameError: name 'PurePosixPath' is not defined\n  unittest/decimal_value: NameError: name 'Decimal' is not defined\n  unittest/fraction_value: NameError: name 'Fraction' is not defined\n  unittest/date_value: NameError: name 'datetime' is not defined\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_020_generic_values": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/generic_builtin: AssertionError: ('unexpected default', <class 'type'>, <class 'list'>)\n  pytest/generic_typing: NameError: name 'List' is not defined\n  pytest/typing_union: NameError: name 'Union' is not defined\n  unittest/generic_builtin: AssertionError: ('unexpected default', <class 'type'>, <class 'list'>)\n  unittest/generic_typing: NameError: name 'List' is not defined\n  unittest/typing_union: NameError: name 'Union' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_020_pipe_union_value": {
+        "status": "SKIP",
+        "message": "the observed pipe-union failure requires Python 3.14 or later"
+      },
+      "test_GW_020_type_value_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_021_partial_default": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/partial_callback: NameError: name 'functools' is not defined\n  unittest/partial_callback: NameError: name 'functools' is not defined\nassert not [\"pytest/partial_callback: NameError: name 'functools' is not defined\", \"unittest/partial_callback: NameError: name 'functools' is not defined\"]"
+      },
+      "test_GW_022_container_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/tuple_fixed: NameError: name 'Payload' is not defined\n  pytest/dict_values: NameError: name 'Payload' is not defined\n  pytest/tuple_registered: NameError: name 'Payload' is not defined\n  pytest/dict_registered: NameError: name 'Payload' is not defined\n  unittest/tuple_fixed: NameError: name 'Payload' is not defined\n  unittest/dict_values: NameError: name 'Payload' is not defined\n  unittest/tuple_registered: NameError: name 'Payload' is not defined\n[+2 more lines; full report in element text]"
+      },
+      "test_GW_022_container_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_023_fixed_dictionary": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/fixed_registered: TypeError: unhashable type: 'dict'\n  unittest/fixed_registered: TypeError: unhashable type: 'dict'\nassert not [\"pytest/fixed_registered: TypeError: unhashable type: 'dict'\", \"unittest/fixed_registered: TypeError: unhashable type: 'dict'\"]"
+      },
+      "test_GW_024_named_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/named_filter: NameError: name 'positive' is not defined\n  unittest/named_filter: NameError: name 'positive' is not defined\nassert not [\"pytest/named_filter: NameError: name 'positive' is not defined\", \"unittest/named_filter: NameError: name 'positive' is not defined\"]"
+      },
+      "test_GW_024_callback_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_021_partial_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/partial_filter: NameError: name 'functools' is not defined\n  unittest/partial_filter: NameError: name 'functools' is not defined\nassert not [\"pytest/partial_filter: NameError: name 'functools' is not defined\", \"unittest/partial_filter: NameError: name 'functools' is not defined\"]"
+      },
+      "test_GW_021_partial_keyword_value": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/bound_keyword: NameError: name 'functools' is not defined\n  unittest/bound_keyword: NameError: name 'functools' is not defined\nassert not [\"pytest/bound_keyword: NameError: name 'functools' is not defined\", \"unittest/bound_keyword: NameError: name 'functools' is not defined\"]"
+      },
+      "test_GW_023_plain_optional_fixed": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/plain_fixed: TypeError: unhashable type: 'dict'\n  pytest/optional_fixed: TypeError: unhashable type: 'dict'\n  unittest/plain_fixed: TypeError: unhashable type: 'dict'\n  unittest/optional_fixed: TypeError: unhashable type: 'dict'\n[+1 more line; full report in element text]"
+      },
+      "test_GW_023_dictionary_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_024_combined_predicates": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/combined: NameError: name 'positive' is not defined\n  unittest/combined: NameError: name 'positive' is not defined\nassert not [\"pytest/combined: NameError: name 'positive' is not defined\", \"unittest/combined: NameError: name 'positive' is not defined\"]"
+      },
+      "test_GW_024_retained_predicate_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_025_retained_sampled_predicates": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/sampled: NameError: name 'odd' is not defined\n  pytest/just: NameError: name 'odd' is not defined\n  unittest/sampled: NameError: name 'odd' is not defined\n  unittest/just: NameError: name 'odd' is not defined\nassert not [\"pytest/sampled: NameError: name 'odd' is not defined\", \"pytest/just: NameError: name 'odd' is not defined\", \"unittest/sampled: NameError: name 'odd' is not defined\", \"unittest/just: NameError: name 'odd' is not defined\"]"
+      },
+      "test_GW_022_wrapper_imports": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/shared_payload: NameError: name 'Payload' is not defined\n  pytest/recursive_named: NameError: name 'extend_list' is not defined\n  pytest/recursive_payload: NameError: name 'Payload' is not defined\n  unittest/shared_payload: NameError: name 'Payload' is not defined\n  unittest/recursive_named: NameError: name 'extend_list' is not defined\n  unittest/recursive_payload: NameError: name 'Payload' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_022_wrapper_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_023_unhashable_constructor_args": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/permutation_list: TypeError: unhashable type: 'list'\n  pytest/regex_alphabet_list: TypeError: unhashable type: 'list'\n  unittest/permutation_list: TypeError: unhashable type: 'list'\n  unittest/regex_alphabet_list: TypeError: unhashable type: 'list'\n[+1 more line; full report in element text]"
+      },
+      "test_GW_023_hashable_constructor_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_026_regex_transforms": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/regex_map: NameError: name 'uppercase' is not defined\n  pytest/regex_filter: NameError: name 'only_a' is not defined\n  unittest/regex_map: NameError: name 'uppercase' is not defined\n  unittest/regex_filter: NameError: name 'only_a' is not defined\n[+1 more line; full report in element text]"
+      },
+      "test_GW_026_regex_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_027_sampled_domain": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/sample_513: AssertionError: ('generated sampled domain changed', 'missing', {('int', 512)}, 'extra', {('ellipsis',)})\n  assert {('ellipsis',...int', 4), ...} == {('int', 0), ...int', 5), ...}\n    \n    Extra items in the left set:\n    ('ellipsis',)\n    Extra items in the right set:\n    ('int', 512)\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n          (\n    +         'ellipsis',\n    +     ),\n    +     (\n              'int',\n              0,\n[+12391 more lines; full report in element text]"
+      },
+      "test_GW_027_sampled_domain_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_028_sampled_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/same_name: AssertionError: ('generated sampled domain changed', 'missing', {('cmath.sqrt',)}, 'extra', set())\n  assert {('math.sqrt',)} == {('cmath.sqrt...'math.sqrt',)}\n    \n    Extra items in the right set:\n    ('cmath.sqrt',)\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n    -     (\n    -         'cmath.sqrt',\n    -     ),\n          (\n              'math.sqrt',\n          ),\n      }\n[+16 more lines; full report in element text]"
+      },
+      "test_GW_028_sampled_binding_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_019_external_enum_import": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/external_enum: NameError: name 'http' is not defined\n  unittest/external_enum: NameError: name 'http' is not defined\nassert not [\"pytest/external_enum: NameError: name 'http' is not defined\", \"unittest/external_enum: NameError: name 'http' is not defined\"]"
+      },
+      "test_GW_019_external_enum_control": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_031_annotation_order": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/against set order: AssertionError: ('equivalent', 'given', ('takes_high', 'takes_low'), 'wrote', ['Low', 'High'])\n  assert ['Low', 'High'] == ['High', 'Low']\n    \n    At index 0 diff: 'Low' != 'High'\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      [\n    +     'Low',\n          'High',\n    -     'Low',\n      ]\n  unittest/against set order: AssertionError: ('equivalent', 'given', ('takes_high', 'takes_low'), 'wrote', ['Low', 'High'])\n[+11 more lines; full report in element text]"
+      },
+      "test_GW_031_annotation_order_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_029_none_class": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/type_variable: NameError: name 'NoneType' is not defined\n  pytest/list_of_type_variable: NameError: name 'NoneType' is not defined\n  pytest/generic_class: NameError: name 'NoneType' is not defined\n  pytest/none_class_default: NameError: name 'NoneType' is not defined\n  unittest/type_variable: NameError: name 'NoneType' is not defined\n  unittest/list_of_type_variable: NameError: name 'NoneType' is not defined\n[+3 more lines; full report in element text]"
+      },
+      "test_GW_029_none_class_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_030_generic_alias": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/generic_alias: NameError: name 'T' is not defined\n  unittest/generic_alias: NameError: name 'T' is not defined\nassert not [\"pytest/generic_alias: NameError: name 'T' is not defined\", \"unittest/generic_alias: NameError: name 'T' is not defined\"]"
+      },
+      "test_GW_030_generic_alias_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_028_module_composition": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/same name: AssertionError: ('composed module', {'first': {<built-in function sqrt>}, 'second': {<built-in function sqrt>}})\n  assert {'first': {<b...nction sqrt>}} == {'first': {<b...nction sqrt>}}\n    \n    Omitting 1 identical items, use -vv to show\n    Differing items:\n    {'second': {<built-in function sqrt>}} != {'second': {<built-in function sqrt>}}\n    \n    Full diff: (-: missing in left side, +: extra in left side)\n      {\n          'first': {\n[+23 more lines; full report in element text]"
+      },
+      "test_GW_028_module_composition_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_QUAL_001_placeholder_like_literal": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_QUAL_001_unwritable_annotations": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_QUAL_001_plainly_printed_strategy": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_025_sampled_enum_transform": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/copied_color: NameError: name 'copy' is not defined\n  unittest/copied_color: NameError: name 'copy' is not defined\nassert not [\"pytest/copied_color: NameError: name 'copy' is not defined\", \"unittest/copied_color: NameError: name 'copy' is not defined\"]"
+      },
+      "test_QUAL_001_sampled_flag_transform": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_022_shared_strategy_function": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/shared_domain: NameError: name 'domains' is not defined\n  unittest/shared_domain: NameError: name 'domains' is not defined\nassert not [\"pytest/shared_domain: NameError: name 'domains' is not defined\", \"unittest/shared_domain: NameError: name 'domains' is not defined\"]"
+      },
+      "test_QUAL_001_unprinted_part": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_032_given_strategy_rewritten": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/type variable: AssertionError: assert {'printed': '..._cases.Box'>]} == {'printed': '...ases.Box[~T]]}\n    \n    Differing items:\n    {'printed': 'from_type(Box)'} != {'printed': 'from_type(gw_given_strategy_cases.Box[T])'}\n    {'through map': [<class 'gw_given_strategy_cases.Box'>]} != {'through map': [gw_given_strategy_cases.Box[~T]]}\n    {'through filter': [<class 'gw_given_strategy_cases.Box'>]} != {'through filter': [gw_given_strategy_cases.Box[~T]]}\n    \n[+42 more lines; full report in element text]"
+      },
+      "test_GW_032_fallback_in_union": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_032_given_strategy_controls": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_033_shared_argument_collapse": {
+        "status": "FAIL",
+        "message": "AssertionError: pytest/unresolved first: AssertionError: @given(value=st.nothing())\n  assert False\n  pytest/unresolved second: AssertionError: @given(value=st.nothing())\n  assert False\n  unittest/unresolved first: AssertionError: @given(value=st.nothing())\n  assert False\n  unittest/unresolved second: AssertionError: @given(value=st.nothing())\n  assert False\n[+1 more line; full report in element text]"
+      },
+      "test_GW_033_shared_argument_controls": {
+        "status": "PASS",
+        "message": ""
+      }
+    },
+    "pytest_exit": 1
+  }
+}
