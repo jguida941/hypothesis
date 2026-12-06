@@ -495,5 +495,20 @@
     "issue": 40,
     "role": "control",
     "title": "Shared argument with no strategy for one function, and with both written"
+  },
+  "test_OTHER_002_callback_described_while_deriving": {
+    "issue": 42,
+    "role": "defect",
+    "title": "Callback described while a printed strategy is mapped or filtered"
+  },
+  "test_OTHER_002_unprintable_callback": {
+    "issue": 42,
+    "role": "defect",
+    "title": "Mapping or filtering fails for a callback which cannot be printed"
+  },
+  "test_OTHER_002_callback_description_controls": {
+    "issue": 42,
+    "role": "control",
+    "title": "Unprinted strategy, printed text and single description of a callback"
   }
 }

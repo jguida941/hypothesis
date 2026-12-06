@@ -4,8 +4,10 @@ No expected-failure marks: an unresolved defect must remain visible.
 Run against separately installed, revision-pinned distributions.
 """
 import builtins
+import enum
 import fractions
 import importlib
+import itertools
 import sys
 from typing import Literal
 from unittest import mock
@@ -2706,3 +2708,120 @@ def test_GW_033_shared_argument_controls(shared_argument_cases):
         ("both written", (module, ("plain_text", "plain_integer"),
                           "@given(value=st.one_of(st.text(), st.integers()))", True)),
     ])
+
+
+class Shade(enum.Flag):
+    LIGHT = 1
+    DARK = 2
+
+
+class Unresolved:
+    def __init__(self, value):
+        pass
+
+
+class CountedCallback:
+    def __init__(self):
+        self.described = 0
+
+    def __call__(self, value):
+        return (value,)
+
+    def __repr__(self):
+        self.described += 1
+        return "callback"
+
+
+class UnprintableCallback:
+    def __call__(self, value):
+        return (value,)
+
+    def __repr__(self):
+        raise RuntimeError("this callback cannot be printed")
+
+
+NEW_BOUNDS = itertools.count(86_000_000)
+
+
+def new_integers(printed):
+    # A strategy call is cached by its arguments, so only a bound which is new
+    # to the process gives a strategy that nothing has printed.
+    bound = next(NEW_BOUNDS)
+    strategy = st.integers(min_value=bound)
+    if printed:
+        repr(strategy)
+    return strategy, f"integers(min_value={bound})"
+
+
+NOT_PRINTED = ("not printed", lambda: new_integers(printed=False))
+PRINTED_EARLIER = ("printed earlier", lambda: new_integers(printed=True))
+FLAG_MEMBERS = ("flag members", lambda: (
+    st.sampled_from(Shade), f"sampled_from({Shade.__module__}.Shade)"))
+# Hypothesis cannot build this class, so from_type() gives a strategy which
+# prints as the call and fails only when a value is drawn.
+UNRESOLVED_TYPE = ("unresolved type", lambda: (
+    st.from_type(Unresolved), f"from_type({Unresolved.__module__}.Unresolved)"))
+
+
+def check_derivations(check, parents):
+    problems = []
+    for method in ("map", "filter"):
+        for label, make in parents:
+            try:
+                check(method, *make())
+            except (Exception, pytest.fail.Exception) as exc:
+                problems.append(f"{method}/{label}: {type(exc).__name__}: {exc}")
+    assert not problems, "\n".join(problems)
+
+
+def not_described_while_deriving(method, parent, text):
+    callback = CountedCallback()
+    getattr(parent, method)(callback)
+    described = callback.described
+    assert described == 0, described
+
+
+def draws_with(callback_type):
+    def check(method, parent, text):
+        drawn = []
+
+        @given(getattr(parent, method)(callback_type()))
+        def run(value):
+            drawn.append(value)
+
+        run()
+        assert drawn
+
+    return check
+
+
+def test_OTHER_002_callback_described_while_deriving():
+    check_derivations(
+        not_described_while_deriving,
+        [PRINTED_EARLIER, FLAG_MEMBERS, UNRESOLVED_TYPE],
+    )
+
+
+def test_OTHER_002_unprintable_callback():
+    check_derivations(draws_with(UnprintableCallback), [PRINTED_EARLIER, FLAG_MEMBERS])
+
+
+def test_OTHER_002_callback_description_controls():
+    def printed_once(method, parent, text):
+        first, second = CountedCallback(), CountedCallback()
+        derived = getattr(getattr(parent, method)(first), method)(second)
+        expected = f"{text}.{method}(callback).{method}(callback)"
+        assert repr(derived) == expected, repr(derived)
+        assert repr(derived) == expected, repr(derived)
+        described = (first.described, second.described)
+        assert described == (1, 1), described
+        assert repr(parent) == text, repr(parent)
+
+    check_derivations(not_described_while_deriving, [NOT_PRINTED])
+    check_derivations(
+        printed_once, [NOT_PRINTED, PRINTED_EARLIER, FLAG_MEMBERS, UNRESOLVED_TYPE]
+    )
+    check_derivations(
+        draws_with(CountedCallback), [NOT_PRINTED, PRINTED_EARLIER, FLAG_MEMBERS]
+    )
+    check_derivations(draws_with(UnprintableCallback), [NOT_PRINTED])
