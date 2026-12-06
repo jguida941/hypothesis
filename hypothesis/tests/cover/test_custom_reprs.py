@@ -246,12 +246,37 @@ def test_leaf_descriptions_are_used_and_never_cached(make, printed_first):
     assert repr(strategy) == usual
 
 
-def test_leaf_descriptions_are_asked_about_nested_strategies():
+@pytest.mark.parametrize(
+    "parent",
+    [
+        lambda inner: inner.map(named),
+        lambda inner: inner.flatmap(named),
+        lambda inner: st.one_of(inner, st.text()),
+        lambda inner: st.lists(inner),
+        lambda inner: st.sets(inner),
+        lambda inner: st.frozensets(inner),
+        lambda inner: st.iterables(inner),
+        lambda inner: st.tuples(inner, inner),
+        lambda inner: st.dictionaries(inner, inner),
+        lambda inner: st.builds(named, inner),
+        lambda inner: st.builds(named, key=inner),
+        lambda inner: st.shared(inner),
+        lambda inner: st.shared(inner, key="key"),
+        lambda inner: st.recursive(inner, named),
+        lambda inner: st.text(alphabet=inner),
+        lambda inner: st.functions(like=named, returns=inner),
+    ],
+)
+def test_leaf_descriptions_are_asked_about_a_child_strategy(parent):
+    # Every strategy which prints a child must offer it to the callback; one
+    # which printed it with plain repr() would hide the child's own parts.
     inner = st.integers() | st.none()
+    strategy = parent(inner)
+    usual = repr(strategy)
+    assert "one_of(integers(), none())" in usual
     with leaf_descriptions(lambda value: "INNER" if value is inner else None):
-        assert repr(inner.map(named)) == "INNER.map(named)"
-        assert repr(st.lists(inner)) == "lists(INNER)"
-    assert repr(inner.map(named)) == "one_of(integers(), none()).map(named)"
+        assert repr(strategy) == usual.replace("one_of(integers(), none())", "INNER")
+    assert repr(strategy) == usual
 
 
 def test_leaf_descriptions_end_with_their_block():

@@ -14,6 +14,7 @@ from typing import Any
 
 from hypothesis.errors import HypothesisWarning
 from hypothesis.internal.conjecture.data import ConjectureData
+from hypothesis.internal.reflection import nicerepr
 from hypothesis.strategies._internal import SearchStrategy
 from hypothesis.strategies._internal.strategies import Ex
 
@@ -26,9 +27,9 @@ class SharedStrategy(SearchStrategy[Ex]):
 
     def __repr__(self) -> str:
         if self.key is not None:
-            return f"shared({self.base!r}, key={self.key!r})"
+            return f"shared({nicerepr(self.base)}, key={self.key!r})"
         else:
-            return f"shared({self.base!r})"
+            return f"shared({nicerepr(self.base)})"
 
     def calc_label(self) -> int:
         return self.base.calc_label()
