@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'cf9fc3f5872adbfdb3868bc2279d7693271f216c'
+          ref: '134d69f049f83f33c4d5f28b4f85ae5e1251a997'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -37,18 +37,9 @@ jobs:
           import tempfile
           import zipfile
           
-          rows = json.loads("[[47663315531,15992604654,\"6e6f2a6631f678970bc11f5b05e95428b989764e258c36bb5c15b93f7c11e085\",107526,\"ghostwriter-boundary-observations-3.12\",\"855fd9741e0526688d3b439793369935f74e22de\"],[47663315531,15993551720,\"71d60dea030c438f6a6c2719efc1a785dc6a46a576777f2eea3cc9a0e0c72341\",107641,\"ghostwriter-boundary-observations-3.14\",\"d02ba0197ba0a89b34d5486e1f470279dcf5ee9f\"]]")
-          manifest_path = Path("fork_checks/records/native-archives/artifacts.txt")
-          manifest = manifest_path.read_text()
-          assert len(manifest.strip().splitlines()) == 63
-          known = {line.split()[1] for line in manifest.strip().splitlines()}
-          assert not known.intersection(str(row[1]) for row in rows)
-          def emit(name, raw):
-              payload = base64.b64encode(raw).decode("ascii")
-              blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
-              print("ARCHIVE_FILE", name, blob, hashlib.sha256(raw).hexdigest(), len(raw))
-              for index in range(0, len(payload), 4096):
-                  print("ARCHIVE_PART", name, index // 4096, payload[index:index + 4096])
+          rows = json.loads("[[47668922564,15996285431,\"85c6e756666f123234dc35c074c8547450b10b96278a8958fbf616d840d1c369\",179232,\"fork-comparison-1-python-3.12\",\"5253cb8a64d998845eb0fdd5e648f56d4c527b91\"],[47668922564,15995836561,\"7de10cb9fac8993d233163a9ae40d42f943acce0e3968440e6cbe0e773caacc4\",182068,\"fork-comparison-1-python-3.14\",\"f53953b3b549dc84dc81cfa667509f633b24226c\"]]")
+          record = Path("fork_checks/records/comparisons/47668922564")
+          state_path = Path("fork_checks/state.json")
           with tempfile.TemporaryDirectory() as scratch:
               folder = Path(scratch)
               archives = []
@@ -66,8 +57,38 @@ jobs:
                   assert hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() == blob, artifact
                   with zipfile.ZipFile(path) as z:
                       assert z.testzip() is None
-
+                      if run == 47668922564:
+                          report_path = folder / f"{artifact}-comparison.json"
+                          report_path.write_bytes(z.read("comparison.json"))
                   archives.append((f"fork_checks/records/native-archives/{run}/{artifact}.zip", raw))
+              subprocess.run([
+                  "python3", "-B", "fork_checks/project.py", "record", "--run", "47668922564",
+                  "--baseline", "4667e406e2370db04d307f569294e02ed985a59b",
+                  "--candidate", "134d69f049f83f33c4d5f28b4f85ae5e1251a997",
+                  "--report", "3.12", "146143299146", "15996285431",
+                  str(folder / "15996285431-comparison.json"),
+                  "--report", "3.14", "146143299165", "15995836561",
+                  str(folder / "15995836561-comparison.json"),
+              ], check=True)
+              state = json.loads(state_path.read_text())
+              assert state["revision"] == 31 and state["selected_issue"] == 13
+              assert state["comparison_run"] == "47657114120"
+              state["revision"] = 32
+              state["comparison_run"] = "47668922564"
+              state["next_action"] = "Complete #17 controlled paired generation measurements on frozen upstream 4667e406 and product f43fb15a. Counterbalance isolated-process execution order; separate cold initialization and warmed generation, preserve raw per-case results and profile formatting, representation, import/binding resolution and AST work. Review the smallest responsible correction boundaries using the retained reconstruction observations before any production change. Keep #24/#26/#34/#35 distinct, preserve all prior cases, separate Python 3.15 Base64 coverage and #15 branch hold; #13 and #11 remain open."
+              state_path.write_text(json.dumps(state, indent=2) + "\n")
+              subprocess.run(["python3", "-B", "fork_checks/project.py", "render"], check=True)
+              subprocess.run(["python3", "-B", "fork_checks/project.py", "check"], check=True)
+              subprocess.run(["python3", "-B", "-m", "unittest", "discover", "-s", "fork_checks", "-p", "test_project.py", "-v"], check=True)
+              def emit(name, raw):
+                  payload = base64.b64encode(raw).decode("ascii")
+                  blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+                  print("ARCHIVE_FILE", name, blob, hashlib.sha256(raw).hexdigest(), len(raw))
+                  for index in range(0, len(payload), 4096):
+                      print("ARCHIVE_PART", name, index // 4096, payload[index:index + 4096])
               for name, raw in archives:
                   emit(name, raw)
+              for path in [record / "run.json", record / "python-3.12.json", record / "python-3.14.json",
+                           state_path, Path("CORRECTNESS_LOG.md"), Path("fork_checks/UPSTREAM.md")]:
+                  emit(str(path), path.read_bytes())
           PY
