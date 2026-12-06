@@ -470,5 +470,45 @@
     "issue": 13,
     "role": "control",
     "title": "Mapped callback on a sampled flag"
+  },
+  "test_GW_032_given_strategy_rewritten": {
+    "issue": 39,
+    "role": "defect",
+    "title": "User strategy function named from_type is rewritten"
+  },
+  "test_GW_032_fallback_in_union": {
+    "issue": 39,
+    "role": "defect",
+    "title": "Type variables of the from_type fallback inside a union"
+  },
+  "test_GW_032_given_strategy_controls": {
+    "issue": 39,
+    "role": "control",
+    "title": "Given strategy without type variables, and the fallback as only argument"
+  },
+  "test_GW_033_shared_argument_collapse": {
+    "issue": 40,
+    "role": "defect",
+    "title": "Shared argument written st.nothing() when one annotation cannot be resolved"
+  },
+  "test_GW_033_shared_argument_controls": {
+    "issue": 40,
+    "role": "control",
+    "title": "Shared argument with no strategy for one function, and with both written"
+  },
+  "test_OTHER_002_callback_described_while_deriving": {
+    "issue": 42,
+    "role": "defect",
+    "title": "Callback described while a printed strategy is mapped or filtered"
+  },
+  "test_OTHER_002_unprintable_callback": {
+    "issue": 42,
+    "role": "defect",
+    "title": "Mapping or filtering fails for a callback which cannot be printed"
+  },
+  "test_OTHER_002_callback_description_controls": {
+    "issue": 42,
+    "role": "control",
+    "title": "Unprinted strategy, printed text and single description of a callback"
   }
 }

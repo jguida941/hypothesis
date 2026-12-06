@@ -4,8 +4,10 @@ No expected-failure marks: an unresolved defect must remain visible.
 Run against separately installed, revision-pinned distributions.
 """
 import builtins
+import enum
 import fractions
 import importlib
+import itertools
 import sys
 from typing import Literal
 from unittest import mock
@@ -2440,12 +2442,14 @@ def any_object(value: object):
 
 
 def hashable(value: collections.abc.Hashable):
-    hash(value)
+    # Not hash(value): Decimal("sNaN") is Hashable and cannot be hashed.
+    assert isinstance(value, collections.abc.Hashable), value
     SEEN.append("hashable")
 
 
 def sized(value: collections.abc.Sized):
-    len(value)
+    # Not len(value): a range longer than sys.maxsize is Sized and len() overflows.
+    assert isinstance(value, collections.abc.Sized), value
     SEEN.append("sized")
 
 
@@ -2544,3 +2548,287 @@ def test_QUAL_001_unprinted_part(preservation_cases):
     check_forms(check_no_unwritten_import, container_cases(preservation_cases, (
         "unprinted_part",
     )))
+
+
+@pytest.fixture
+def given_strategy_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_given_strategy_cases", '''\
+import collections.abc
+import typing
+
+from hypothesis import find, settings, strategies as st
+
+T = typing.TypeVar("T")
+RECEIVED = []
+REGISTERED = []
+
+
+class Box(typing.Generic[T]):
+    pass
+
+
+@st.composite
+def from_type(draw, kind):
+    """A strategy function of the user's own that shares a name with Hypothesis's."""
+    RECEIVED.append(kind)
+    return draw(st.just(kind))
+
+
+def registered_pair(parameter):
+    """A function whose argument resolves to a strategy of the user's, that
+    strategy, and an identical one which Ghostwriter never sees."""
+    class Owner:
+        pass
+
+    processed, untouched = from_type(parameter), from_type(parameter)
+    st.register_type_strategy(Owner, processed)
+    REGISTERED.append(Owner)
+
+    def target(value: Owner):
+        pass
+
+    return target, processed, untouched
+
+
+def received_by(strategy):
+    RECEIVED.clear()
+    find(strategy, lambda value: True, settings=settings(
+        database=None, derandomize=True, max_examples=5, deadline=None))
+    return list(dict.fromkeys(RECEIVED))
+
+
+def observed(strategy):
+    return {
+        "printed": repr(strategy),
+        "through map": received_by(strategy.map(lambda value: value)),
+        "through filter": received_by(strategy.filter(lambda value: True)),
+    }
+
+
+def generator_of_type_variables(value: collections.abc.Generator[T, T, T]) -> None:
+    pass
+
+
+def plain_integer(value: int) -> None:
+    pass
+''')
+    yield module
+    for marker in module.REGISTERED:
+        _global_type_lookup.pop(marker, None)
+    st.from_type.__clear_cache()
+
+
+def check_given_strategy_unchanged(style, module, parameter):
+    target, processed, untouched = module.registered_pair(parameter)
+    ghostwriter.fuzz(target, style=style)
+    assert module.observed(processed) == module.observed(untouched)
+
+
+def check_fallback_argument(style, module, writer, names, expected):
+    source = writer(*(getattr(module, name) for name in names), style=style)
+    given = " ".join(source[source.index("@given("):source.index("def test_")].split())
+    assert expected in given, given
+    assert "[T" not in given, given
+
+
+def test_GW_032_given_strategy_rewritten(given_strategy_cases):
+    module = given_strategy_cases
+    check_forms(check_given_strategy_unchanged, [
+        ("type variable", (module, module.Box[module.T])),
+    ])
+
+
+def test_GW_032_fallback_in_union(given_strategy_cases):
+    module = given_strategy_cases
+    check_forms(check_fallback_argument, [
+        ("shared argument", (
+            module, ghostwriter.equivalent,
+            ("generator_of_type_variables", "plain_integer"),
+            "st.one_of(st.from_type(Generator), st.integers())")),
+    ])
+
+
+def test_GW_032_given_strategy_controls(given_strategy_cases):
+    module = given_strategy_cases
+    check_forms(check_given_strategy_unchanged, [
+        ("concrete parameter", (module, module.Box[int])),
+        ("plain class", (module, module.Box)),
+    ])
+    check_forms(check_fallback_argument, [
+        ("only argument", (module, ghostwriter.fuzz, ("generator_of_type_variables",),
+                           "st.from_type(Generator)")),
+    ])
+
+
+@pytest.fixture
+def shared_argument_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "gw_shared_argument_cases", '''\
+import collections.abc
+import typing
+
+T = typing.TypeVar("T")
+
+def awaitable_of_type_variable(value: collections.abc.Awaitable[T]) -> None:
+    pass
+
+def plain_integer(value: int) -> None:
+    pass
+
+def plain_text(value: str) -> None:
+    pass
+
+def unannotated(value) -> None:
+    pass
+''')
+
+
+def check_shared_argument(style, module, names, expected, exact):
+    source = ghostwriter.equivalent(*(getattr(module, name) for name in names), style=style)
+    given = " ".join(source[source.index("@given("):source.index("def test_")].split())
+    assert given == expected if exact else expected in given, given
+
+
+def test_GW_033_shared_argument_collapse(shared_argument_cases):
+    module = shared_argument_cases
+    check_forms(check_shared_argument, [
+        ("unresolved first", (module, ("awaitable_of_type_variable", "plain_integer"),
+                              "st.integers()", False)),
+        ("unresolved second", (module, ("plain_integer", "awaitable_of_type_variable"),
+                               "st.integers()", False)),
+    ])
+
+
+def test_GW_033_shared_argument_controls(shared_argument_cases):
+    module = shared_argument_cases
+    check_forms(check_shared_argument, [
+        ("no strategy for one function", (module, ("unannotated", "plain_integer"),
+                                          "@given(value=st.integers())", True)),
+        ("both written", (module, ("plain_text", "plain_integer"),
+                          "@given(value=st.one_of(st.text(), st.integers()))", True)),
+    ])
+
+
+class Shade(enum.Flag):
+    LIGHT = 1
+    DARK = 2
+
+
+class Unresolved:
+    def __init__(self, value):
+        pass
+
+
+class CountedCallback:
+    def __init__(self):
+        self.described = 0
+
+    def __call__(self, value):
+        return (value,)
+
+    def __repr__(self):
+        self.described += 1
+        return "callback"
+
+
+class UnprintableCallback:
+    def __call__(self, value):
+        return (value,)
+
+    def __repr__(self):
+        raise RuntimeError("this callback cannot be printed")
+
+
+NEW_BOUNDS = itertools.count(86_000_000)
+
+
+def new_integers(printed):
+    # A strategy call is cached by its arguments, so only a bound which is new
+    # to the process gives a strategy that nothing has printed.
+    bound = next(NEW_BOUNDS)
+    strategy = st.integers(min_value=bound)
+    if printed:
+        repr(strategy)
+    return strategy, f"integers(min_value={bound})"
+
+
+def derived_and_printed():
+    strategy, _ = new_integers(printed=False)
+    derived = strategy.map(CountedCallback())
+    return derived, repr(derived)
+
+
+NOT_PRINTED = ("not printed", lambda: new_integers(printed=False))
+PRINTED_EARLIER = ("printed earlier", lambda: new_integers(printed=True))
+DERIVED_AND_PRINTED = ("derived and printed", derived_and_printed)
+FLAG_MEMBERS = ("flag members", lambda: (
+    st.sampled_from(Shade), f"sampled_from({Shade.__module__}.Shade)"))
+# Hypothesis cannot build this class, so from_type() gives a strategy which
+# prints as the call and fails only when a value is drawn.
+UNRESOLVED_TYPE = ("unresolved type", lambda: (
+    st.from_type(Unresolved), f"from_type({Unresolved.__module__}.Unresolved)"))
+
+
+def check_derivations(check, parents):
+    problems = []
+    for method in ("map", "filter"):
+        for label, make in parents:
+            try:
+                check(method, *make())
+            except (Exception, pytest.fail.Exception) as exc:
+                problems.append(f"{method}/{label}: {type(exc).__name__}: {exc}")
+    assert not problems, "\n".join(problems)
+
+
+def not_described_while_deriving(method, parent, text):
+    callback = CountedCallback()
+    getattr(parent, method)(callback)
+    described = callback.described
+    assert described == 0, described
+
+
+def draws_with(callback_type):
+    def check(method, parent, text):
+        drawn = []
+
+        @given(getattr(parent, method)(callback_type()))
+        def run(value):
+            drawn.append(value)
+
+        run()
+        assert drawn
+
+    return check
+
+
+def test_OTHER_002_callback_described_while_deriving():
+    check_derivations(
+        not_described_while_deriving,
+        [PRINTED_EARLIER, DERIVED_AND_PRINTED, FLAG_MEMBERS, UNRESOLVED_TYPE],
+    )
+
+
+def test_OTHER_002_unprintable_callback():
+    check_derivations(
+        draws_with(UnprintableCallback),
+        [PRINTED_EARLIER, DERIVED_AND_PRINTED, FLAG_MEMBERS],
+    )
+
+
+def test_OTHER_002_callback_description_controls():
+    def printed_once(method, parent, text):
+        first, second = CountedCallback(), CountedCallback()
+        derived = getattr(getattr(parent, method)(first), method)(second)
+        expected = f"{text}.{method}(callback).{method}(callback)"
+        assert repr(derived) == expected, repr(derived)
+        assert repr(derived) == expected, repr(derived)
+        described = (first.described, second.described)
+        assert described == (1, 1), described
+        assert repr(parent) == text, repr(parent)
+
+    generating = [NOT_PRINTED, PRINTED_EARLIER, DERIVED_AND_PRINTED, FLAG_MEMBERS]
+    check_derivations(not_described_while_deriving, [NOT_PRINTED])
+    check_derivations(printed_once, [*generating, UNRESOLVED_TYPE])
+    check_derivations(draws_with(CountedCallback), generating)
+    check_derivations(draws_with(UnprintableCallback), [NOT_PRINTED])
