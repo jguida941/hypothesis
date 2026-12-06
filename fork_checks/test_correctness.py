@@ -899,3 +899,252 @@ def test_GW_017_callback_controls(dependency_cases):
         ("same", (dependency_cases, "callback_math", "callback_same", {"math.sqrt"})),
         ("distinct", (dependency_cases, "callback_math", "callback_distinct", {"math.sqrt", "math.floor"})),
     ])
+
+
+@pytest.fixture
+def extended_annotation_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "gw_extended_annotation_cases", '''\
+from dataclasses import dataclass
+from enum import Enum, IntEnum
+import re
+from typing import Annotated, Literal
+
+CALLS = []
+
+@dataclass
+class Payload:
+    number: int
+
+class Container:
+    @dataclass
+    class Nested:
+        number: int
+
+class Colour(Enum):
+    RED = 1
+
+class Code(IntEnum):
+    ONE = 1
+
+def nested_metadata(value: list[Annotated[float, 0.5]]):
+    assert type(value) is list and all(type(x) is float for x in value)
+    CALLS.append("nested_metadata")
+
+def integer_metadata(value: list[Annotated[float, 1]]):
+    assert type(value) is list and all(type(x) is float for x in value)
+    CALLS.append("integer_metadata")
+
+def top_class(value: Payload):
+    assert type(value) is Payload and type(value.number) is int
+    CALLS.append("top_class")
+
+def nested_class(value: Container.Nested):
+    assert type(value) is Container.Nested and type(value.number) is int
+    CALLS.append("nested_class")
+
+def ordinary_enum(value: Literal[Colour.RED]):
+    assert value is Colour.RED
+    CALLS.append("ordinary_enum")
+
+def integer_enum(value: Literal[Code.ONE]):
+    assert value is Code.ONE
+    CALLS.append("integer_enum")
+
+def regex_flag(value: Literal[re.IGNORECASE]):
+    assert value is re.IGNORECASE
+    CALLS.append("regex_flag")
+
+def integer_literal(value: Literal[1]):
+    assert type(value) is int and value == 1
+    CALLS.append("integer_literal")
+''')
+
+
+def check_extended_annotation(style, module, name, direct, annotate):
+    import inspect
+
+    func = getattr(module, name)
+    func(direct)
+    module.CALLS.clear()
+    expected = inspect.signature(func).parameters["value"].annotation if annotate else None
+    source = ghostwriter.fuzz(func, style=style, annotate=annotate)
+    run_registered_generated(source, expected_annotation=expected)
+    assert module.CALLS and set(module.CALLS) == {name}
+
+
+def check_enum_annotation(style, module, name, direct):
+    import inspect
+    import types
+    import typing
+    import unittest
+    from enum import Enum
+
+    func = getattr(module, name)
+    func(direct)
+    expected = inspect.signature(func).parameters["value"].annotation
+    module.CALLS.clear()
+    source = ghostwriter.fuzz(func, style=style, annotate=True)
+    generated = types.ModuleType("gw_literal_annotation_generated")
+    with mock.patch.dict(sys.modules, {generated.__name__: generated}):
+        exec(compile(source, "<generated>", "exec"), vars(generated))
+        tests = [
+            value for name, value in vars(generated).items()
+            if name.startswith("test_") and inspect.isfunction(value)
+        ]
+        for value in vars(generated).values():
+            if (isinstance(value, type) and value.__module__ == generated.__name__
+                    and issubclass(value, unittest.TestCase)):
+                tests.extend(
+                    getattr(value(method), method)
+                    for method in unittest.defaultTestLoader.getTestCaseNames(value)
+                )
+        assert len(tests) == 1, source
+        hints = typing.get_type_hints(tests[0].hypothesis.inner_test, include_extras=True)
+        if "value" in hints:
+            actual = hints["value"]
+            assert typing.get_origin(actual) is typing.Literal, actual
+            left, right = typing.get_args(actual), typing.get_args(expected)
+            assert len(left) == len(right)
+            assert all(
+                type(a) is type(b) and (a is b if isinstance(b, Enum) else a == b)
+                for a, b in zip(left, right, strict=True)
+            ), (actual, expected)
+        # An explicit unfinished strategy is not required to generate values here.
+        # This check concerns only the annotation, not inference of enum strategies.
+
+
+def test_GW_015_nested_metadata(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_extended_annotation, [
+        ("nested_fractional", (module, "nested_metadata", [1.0], True)),
+    ])
+
+
+def test_GW_015_nested_metadata_controls(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_extended_annotation, [
+        ("nested_fractional_no_annotation", (module, "nested_metadata", [1.0], False)),
+        ("nested_integer", (module, "integer_metadata", [1.0], True)),
+        ("nested_integer_no_annotation", (module, "integer_metadata", [1.0], False)),
+    ])
+
+
+def test_GW_015_enum_annotations(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_enum_annotation, [
+        ("enum", (module, "ordinary_enum", module.Colour.RED)),
+        ("intenum", (module, "integer_enum", module.Code.ONE)),
+    ])
+
+
+def test_GW_015_enum_annotation_controls(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_enum_annotation, [
+        ("integer", (module, "integer_literal", 1)),
+        ("regex_flag", (module, "regex_flag", module.re.IGNORECASE)),
+    ])
+
+
+def test_GW_018_nested_constructor(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_extended_annotation, [
+        ("nested", (module, "nested_class", module.Container.Nested(1), False)),
+    ])
+
+
+def test_GW_018_constructor_controls(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_extended_annotation, [
+        ("top_class", (module, "top_class", module.Payload(1), False)),
+        ("top_class_annotated", (module, "top_class", module.Payload(1), True)),
+    ])
+
+
+def test_GW_019_flag_import(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_extended_annotation, [
+        ("regex_flag", (module, "regex_flag", module.re.IGNORECASE, False)),
+    ])
+
+
+def test_GW_019_flag_import_controls(extended_annotation_cases):
+    module = extended_annotation_cases
+    check_forms(check_extended_annotation, [
+        ("regex_flag_annotated", (module, "regex_flag", module.re.IGNORECASE, True)),
+        ("integer", (module, "integer_literal", 1, False)),
+    ])
+
+
+@pytest.fixture
+def binary_operand_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "gw_binary_operand_cases", '''\
+import fractions
+import math
+from typing import Literal
+from hypothesis import strategies as st
+
+CALLS = []
+
+def select_fractions(fractions):
+    return lambda flag: fractions if flag else None
+
+def label(callback):
+    value = callback(True)
+    if value is fractions:
+        return "module"
+    if value is st.fractions:
+        return "strategy"
+    return "other:" + repr(value)
+
+def binary_collision(
+    a=select_fractions(fractions),
+    b=select_fractions(st.fractions),
+    marker: fractions.Fraction = fractions.Fraction(0),
+):
+    left, right = label(a), label(b)
+    CALLS.append((left, right))
+    return int(left == "strategy") + int(right == "strategy")
+
+def binary_same(a=math.sqrt, b=math.sqrt):
+    assert a is math.sqrt and b is math.sqrt
+    CALLS.append(("sqrt", "sqrt"))
+    return a(4) + b(4)
+
+def binary_numbers(a: Literal[1, 2], b: Literal[1, 2]):
+    CALLS.append((a, b))
+    return a + b
+''')
+
+
+def check_binary_operands(style, module, name, operands, expected):
+    func = getattr(module, name)
+    module.CALLS.clear()
+    for a in operands:
+        for b in operands:
+            assert func(a, b) == func(b, a)
+    assert set(module.CALLS) == expected, module.CALLS
+    module.CALLS.clear()
+    source = ghostwriter.binary_operation(
+        func, associative=False, commutative=True, identity=None,
+        style=style, annotate=False,
+    )
+    run_registered_generated(source)
+    assert set(module.CALLS) == expected, module.CALLS
+
+
+def test_GW_013_binary_operand_identity(binary_operand_cases):
+    module = binary_operand_cases
+    callbacks = (module.select_fractions(module.fractions), module.select_fractions(st.fractions))
+    labels = ("module", "strategy")
+    check_forms(check_binary_operands, [
+        ("distinct_captures", (module, "binary_collision", callbacks,
+                               {(a, b) for a in labels for b in labels})),
+    ])
+
+
+def test_GW_013_binary_operand_controls(binary_operand_cases):
+    module = binary_operand_cases
+    check_forms(check_binary_operands, [
+        ("same_object", (module, "binary_same", (module.math.sqrt,), {("sqrt", "sqrt")})),
+        ("numbers", (module, "binary_numbers", (1, 2), {(1, 1), (1, 2), (2, 1), (2, 2)})),
+    ])

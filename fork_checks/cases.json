@@ -179,5 +179,55 @@
     "issue": 24,
     "role": "control",
     "title": "Callback identity controls"
+  },
+  "test_GW_015_nested_metadata": {
+    "issue": 22,
+    "role": "defect",
+    "title": "Nested fractional metadata"
+  },
+  "test_GW_015_nested_metadata_controls": {
+    "issue": 22,
+    "role": "control",
+    "title": "Nested annotation controls"
+  },
+  "test_GW_015_enum_annotations": {
+    "issue": 22,
+    "role": "defect",
+    "title": "Enum literal annotation identity"
+  },
+  "test_GW_015_enum_annotation_controls": {
+    "issue": 22,
+    "role": "control",
+    "title": "Valid literal annotation controls"
+  },
+  "test_GW_018_nested_constructor": {
+    "issue": 25,
+    "role": "defect",
+    "title": "Nested constructor binding"
+  },
+  "test_GW_018_constructor_controls": {
+    "issue": 25,
+    "role": "control",
+    "title": "Top-level constructor controls"
+  },
+  "test_GW_019_flag_import": {
+    "issue": 26,
+    "role": "defect",
+    "title": "Regex flag strategy imports"
+  },
+  "test_GW_019_flag_import_controls": {
+    "issue": 26,
+    "role": "control",
+    "title": "Regex flag import controls"
+  },
+  "test_GW_013_binary_operand_identity": {
+    "issue": 20,
+    "role": "defect",
+    "title": "Binary operand identity"
+  },
+  "test_GW_013_binary_operand_controls": {
+    "issue": 20,
+    "role": "control",
+    "title": "Binary operand controls"
   }
 }
