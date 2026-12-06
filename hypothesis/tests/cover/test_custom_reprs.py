@@ -8,7 +8,9 @@
 # v. 2.0. If a copy of the MPL was not distributed with this file, You can
 # obtain one at https://mozilla.org/MPL/2.0/.
 
+import enum
 import hashlib
+import itertools
 import re
 
 import pytest
@@ -66,6 +68,84 @@ def test_errors_are_deferred_until_repr_is_calculated():
         .flatmap(lambda t: st.just(IHaveABadRepr()))
     )
 
+    with pytest.raises(ValueError):
+        repr(s)
+
+
+class CountsReprs:
+    def __init__(self):
+        self.reprs = 0
+
+    def __call__(self, value):
+        return (value,)
+
+    def __repr__(self):
+        self.reprs += 1
+        return "f"
+
+
+class IHaveABadReprAndCanBeCalled(IHaveABadRepr):
+    def __call__(self, value):
+        return (value,)
+
+
+class AFlag(enum.Flag):
+    a = 1
+    b = 2
+
+
+class CannotBeBuilt:
+    def __init__(self, value):
+        pass
+
+
+fresh_bounds = itertools.count(10**30)
+
+
+def unprinted():
+    # st.integers() is cached by its arguments, and so are its repr and whether
+    # that has been calculated. A new bound gives a strategy nobody has printed.
+    return st.integers(min_value=next(fresh_bounds))
+
+
+def printed(strategy):
+    repr(strategy)
+    return strategy
+
+
+LAZY_STRATEGIES = {
+    "unprinted": unprinted,
+    "printed": lambda: printed(unprinted()),
+    "mapped then printed": lambda: printed(unprinted().map(CountsReprs())),
+    "flag": lambda: st.sampled_from(AFlag),
+    "unresolvable type": lambda: st.from_type(CannotBeBuilt),
+}
+
+
+@pytest.mark.parametrize("method", ["map", "filter"])
+@pytest.mark.parametrize("make", LAZY_STRATEGIES.values(), ids=LAZY_STRATEGIES)
+def test_callback_reprs_are_deferred_until_repr_is_calculated(make, method):
+    strategy = make()
+    f, g = CountsReprs(), CountsReprs()
+    derived = getattr(getattr(strategy, method)(f), method)(g)
+    assert (f.reprs, g.reprs) == (0, 0)
+    assert repr(derived) == repr(derived) == f"{strategy!r}.{method}(f).{method}(f)"
+    assert (f.reprs, g.reprs) == (1, 1)
+
+
+@pytest.mark.parametrize("method", ["map", "filter"])
+@pytest.mark.parametrize(
+    "state", ["unprinted", "printed", "mapped then printed", "flag"]
+)
+def test_callback_with_bad_repr_can_be_mapped_and_filtered(state, method):
+    s = getattr(LAZY_STRATEGIES[state](), method)(IHaveABadReprAndCanBeCalled())
+
+    @given(s)
+    @settings(max_examples=10, database=None)
+    def inner(value):
+        pass
+
+    inner()
     with pytest.raises(ValueError):
         repr(s)
 

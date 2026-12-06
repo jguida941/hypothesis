@@ -11,4 +11,8 @@ functions.  Previously, the order could change from one run to the next.
 It also stops the Ghostwriter from modifying a strategy registered for a type
 when that strategy was made by a function which is itself named ``from_type``.
 
+It also defers calculating the ``repr`` of a function passed to ``.map()`` or
+``.filter()`` until the ``repr`` of the resulting strategy is needed, in some
+cases where it was previously calculated immediately.
+
 Thanks to Justin Guida for this fix!
