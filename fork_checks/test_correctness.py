@@ -2832,3 +2832,98 @@ def test_OTHER_002_callback_description_controls():
     check_derivations(printed_once, [*generating, UNRESOLVED_TYPE])
     check_derivations(draws_with(CountedCallback), generating)
     check_derivations(draws_with(UnprintableCallback), [NOT_PRINTED])
+
+
+# A test for one function must not be lost because an argument shared by two
+# other functions in the same call cannot be evaluated. Upstream fails both
+# cases for another reason: the module it writes names an unbound type variable.
+@pytest.fixture
+def unrelated_test_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    def load(kind):
+        first = load_fixture(tmp_path, monkeypatch, f"gw_unrelated_{kind}_a", f'''\
+import typing
+
+from hypothesis import strategies as st
+
+T = typing.TypeVar("T")
+RAN = []
+
+
+class Crate(typing.Generic[T]):
+    def __init__(self, item):
+        self.item = item
+
+
+class Opaque(st.SearchStrategy):
+    def do_draw(self, data):
+        return Crate(1)
+
+    def __repr__(self):
+        return "<opaque strategy>"
+
+
+def resolve(thing):
+    if "{kind}" == "raises" and not typing.get_args(thing):
+        raise RuntimeError("needs a parameter")
+    return Opaque()
+
+
+st.register_type_strategy(Crate, resolve)
+
+
+def convert(value: Crate[T]) -> None:
+    pass
+
+
+def unrelated(count: int) -> None:
+    RAN.append(count)
+''')
+        second = load_fixture(tmp_path, monkeypatch, f"gw_unrelated_{kind}_b", '''\
+def convert(value: int) -> None:
+    pass
+''')
+        return first, second
+
+    modules = {kind: load(kind) for kind in ("raises", "resolves")}
+    yield modules
+    for first, _ in modules.values():
+        _global_type_lookup.pop(first.Crate, None)
+    st.from_type.__clear_cache()
+
+
+def check_unrelated_test_written(style, first, second):
+    import inspect
+    import types
+    import unittest
+
+    first.RAN.clear()
+    source = ghostwriter.magic(first, second, style=style)
+    module = types.ModuleType("fork_registered_generated")
+    with mock.patch.dict(sys.modules, {module.__name__: module}):
+        exec(compile(source, "<generated>", "exec"), vars(module))
+        tests = []
+        for name, value in vars(module).items():
+            if name.startswith("test_") and inspect.isfunction(value):
+                tests.append(value)
+            elif (isinstance(value, type) and value.__module__ == module.__name__
+                  and issubclass(value, unittest.TestCase)):
+                for method in unittest.defaultTestLoader.getTestCaseNames(value):
+                    tests.append(getattr(value(method), method))
+        unrelated = [test for test in tests if "unrelated" in test.__name__]
+        assert len(unrelated) == 1, source
+        unrelated[0]()
+    assert first.RAN, source
+
+
+def test_GW_032_unrelated_test_resolver_raises(unrelated_test_cases):
+    check_forms(check_unrelated_test_written, [
+        ("resolver raises for the plain class", unrelated_test_cases["raises"]),
+    ])
+
+
+def test_GW_032_unrelated_test_resolver_answers(unrelated_test_cases):
+    check_forms(check_unrelated_test_written, [
+        ("resolver answers for both", unrelated_test_cases["resolves"]),
+    ])

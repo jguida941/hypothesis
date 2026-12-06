@@ -510,5 +510,15 @@
     "issue": 42,
     "role": "control",
     "title": "Unprinted strategy, printed text and single description of a callback"
+  },
+  "test_GW_032_unrelated_test_resolver_raises": {
+    "issue": 39,
+    "role": "defect",
+    "title": "Unrelated function's test still written when a shared argument's resolver raises for the plain class"
+  },
+  "test_GW_032_unrelated_test_resolver_answers": {
+    "issue": 39,
+    "role": "defect",
+    "title": "Unrelated function's test still written when a shared argument's resolver answers"
   }
 }
