@@ -289,6 +289,12 @@ def ci_summary(args):
     return 0 if passed else 1
 
 
+def png_size(raw):
+    require(len(raw) >= 33 and raw[:8] == b"\x89PNG\r\n\x1a\n"
+            and raw[8:16] == b"\x00\x00\x00\rIHDR", "Invalid PNG header")
+    return [int.from_bytes(raw[i:i + 4], "big") for i in (16, 20)]
+
+
 def screenshots():
     rows = load(FORK / "records/upstream/screenshots.json")
     lines = ["<!-- screenshots:start -->", ""]
@@ -301,7 +307,32 @@ def screenshots():
             raw = path.read_bytes()
             require(raw.startswith(b"\x89PNG\r\n\x1a\n") and digest(raw) == row["sha256"],
                     f"Original screenshot bytes differ: {filename}")
-            lines += [f"[![{row['title']}](records/upstream/{filename})]({row['source']})", ""]
+            display = filename
+            if "crop" in row:
+                crop = row["crop"]
+                display = crop["file"]
+                require(display == filename.removesuffix(".png") + "-crop.png",
+                        "Invalid screenshot crop path")
+                require(png_size(raw) == crop["source_size"], "Original screenshot dimensions differ")
+                box = crop["box"]
+                require(isinstance(box, list) and len(box) == 4
+                        and all(type(value) is int for value in box), "Invalid crop bounds")
+                left, top, right, bottom = box
+                width, height = crop["source_size"]
+                require(0 <= left < right <= width and 0 <= top < bottom <= height,
+                        "Invalid crop bounds")
+                sha(crop["pixel_sha256"], 64)
+                derived = FORK / "records/upstream" / display
+                if not derived.exists():
+                    missing.append(display)
+                    lines += [f"- Display crop pending upload: [{row['title']}]({row['source']})."]
+                    continue
+                crop_raw = derived.read_bytes()
+                require(digest(crop_raw) == sha(crop["sha256"], 64),
+                        f"Display crop bytes differ: {display}")
+                require(png_size(crop_raw) == [right - left, bottom - top],
+                        "Display crop dimensions differ")
+            lines += [f"[![{row['title']}](records/upstream/{display})]({row['source']})", ""]
         else:
             missing.append(filename)
             lines += [f"- Original screenshot pending upload: [{row['title']}]({row['source']})."]
@@ -396,7 +427,7 @@ def main():
                     require((ROOT / name).parent.joinpath(target).exists(),
                             f"Missing local link in {name}: {target}")
         if missing and not args.allow_missing_screenshots:
-            print("BLOCKED: original screenshots missing: " + ", ".join(missing))
+            print("BLOCKED: screenshot evidence missing: " + ", ".join(missing))
             return 2
         print("Projection and source checks passed; no semantic acceptance implied.")
     else:
@@ -428,7 +459,7 @@ def main():
                                           if p.read_bytes() != content.encode("utf-8")],
                           "missing_screenshots": missing}, indent=2))
     if missing and args.command != "orient":
-        print("Missing originals: " + ", ".join(missing))
+        print("Missing screenshot evidence: " + ", ".join(missing))
     return 0
 
 

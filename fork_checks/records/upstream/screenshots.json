@@ -3,12 +3,42 @@
     "file": "pr-5000.png",
     "sha256": "b0caa9ae07b983382de3d03605fa64c94686118ec7412091adaae590e5250c32",
     "source": "https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628",
-    "title": "PR #5000: decision and rationale"
+    "title": "PR #5000: decision and rationale",
+    "crop": {
+      "file": "pr-5000-crop.png",
+      "box": [
+        112,
+        72,
+        1943,
+        561
+      ],
+      "source_size": [
+        2048,
+        715
+      ],
+      "sha256": "e10b565ede983d50b8d17d2b4459a6bf8a0c8501702b2ecb365cde8b888713e9",
+      "pixel_sha256": "951297ccb77b0145d308ae29d998b9aad7d5b525a4bcd7e2190a6987264b912a"
+    }
   },
   {
     "file": "pr-5006.png",
     "sha256": "3ed55a2d81017cec23c97e51bed2e4099b153588740d771ea223afac742f7a13",
     "source": "https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599",
-    "title": "PR #5006: declined independent contribution"
+    "title": "PR #5006: declined independent contribution",
+    "crop": {
+      "file": "pr-5006-crop.png",
+      "box": [
+        77,
+        73,
+        1994,
+        330
+      ],
+      "source_size": [
+        2048,
+        377
+      ],
+      "sha256": "a4df6f4a8e1913bc9658b967964279d20df4dc1f037788e73f4c7d69c15fac5a",
+      "pixel_sha256": "472c61b5a62813be1a7f25e714dc6622e98599b188c944f3303274087daa6865"
+    }
   }
 ]

@@ -153,5 +153,49 @@ class ProjectionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Original screenshot bytes differ"):
                     project.screenshots()
 
+    def test_screenshot_crop_identity_and_bounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "records/upstream"
+            folder.mkdir(parents=True)
+
+            def header(width, height):
+                return (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+                        + width.to_bytes(4, "big") + height.to_bytes(4, "big")
+                        + b"\x08\x06\x00\x00\x00" + b"\x00" * 4)
+
+            original, crop = header(20, 10), header(15, 7)
+            (folder / "pr-1.png").write_bytes(original)
+            row = {
+                "file": "pr-1.png", "title": "fixture",
+                "source": "https://github.com/example/example/pull/1",
+                "sha256": project.digest(original),
+                "crop": {"file": "pr-1-crop.png", "source_size": [20, 10],
+                         "box": [2, 1, 17, 8], "sha256": project.digest(crop),
+                         "pixel_sha256": "1" * 64},
+            }
+            manifest = folder / "screenshots.json"
+            manifest.write_text(json.dumps([row]))
+            with patch.object(project, "FORK", root):
+                _, missing = project.screenshots()
+                self.assertEqual(missing, ["pr-1-crop.png"])
+                path = folder / "pr-1-crop.png"
+                path.write_bytes(crop)
+                section, missing = project.screenshots()
+                self.assertEqual(missing, [])
+                self.assertIn("![fixture](records/upstream/pr-1-crop.png)", section)
+                path.write_bytes(crop + b"x")
+                with self.assertRaisesRegex(ValueError, "Display crop bytes differ"):
+                    project.screenshots()
+                path.write_bytes(crop)
+                row["crop"]["box"] = [2, 1, 21, 8]
+                manifest.write_text(json.dumps([row]))
+                with self.assertRaisesRegex(ValueError, "Invalid crop bounds"):
+                    project.screenshots()
+                row["crop"]["box"] = [2, 1, 18, 8]
+                manifest.write_text(json.dumps([row]))
+                with self.assertRaisesRegex(ValueError, "Display crop dimensions differ"):
+                    project.screenshots()
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,19 +4,18 @@ Historical observations with original sources. This is not a work queue or a cla
 
 ## Decision on December 5, 2026
 
-- [PR #5000, full closure rationale](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628): upstream characterized Ghostwriter as a best-effort starting point, described small mistakes as helpful for encouraging edits, and judged further code and CI tests a poor investment.
-- [PR #5006, independent contributor's closure](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599): patches were not being accepted at that time. [Closure event](https://github.com/HypothesisWorks/hypothesis/pull/5006#event-38352089048). This is not a permanent prohibition.
+Upstream declined the outstanding Ghostwriter patches, citing its best-effort educational purpose and the cost of further implementation and CI tests. [Original rationale (PR #5000)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628). The closure of a separate contributor's [PR #5006](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599) confirmed that patches were not being accepted at that time.
 
 <!-- screenshots:start -->
 
-[![PR #5000: decision and rationale](records/upstream/pr-5000.png)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628)
+[![PR #5000: decision and rationale](records/upstream/pr-5000-crop.png)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628)
 
-[![PR #5006: declined independent contribution](records/upstream/pr-5006.png)](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599)
+[![PR #5006: declined independent contribution](records/upstream/pr-5006-crop.png)](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599)
 
 
 <!-- screenshots:end -->
 
-Original PNG identities are registered in [screenshots.json](records/upstream/screenshots.json). The projection embeds them only after verifying their exact bytes. No recreated quote card is a substitute.
+Images are lossless rectangular crops of the complete comments. The [original captures and crop identities](records/upstream/screenshots.json) are retained; click either image to open the original comment.
 
 ## Documented behavior versus observed defects
 
@@ -37,4 +36,4 @@ At baseline [4667e406](https://github.com/HypothesisWorks/hypothesis/commit/4667
 | December 1 | [Simplification requested on #5000](https://github.com/HypothesisWorks/hypothesis/pull/5000#pullrequestreview-6140784827); [revised patch and validation report](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7328517438) |
 | December 5 | [Outstanding contributions declined](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628) |
 
-Recent maintenance establishes the change in direction. It does not establish personal motives, permanent policy, or which future patches will be accepted. Record future decisions with their exact evidence.
+The record documents a change in maintenance direction, not a permanent prohibition or a claim about personal motives.

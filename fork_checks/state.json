@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 4,
+  "revision": 5,
   "branch": "integration/ghostwriter-correctness",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 14,
-  "next_action": "Review ORG-001 against the exact PNG publication and passing strict documentation run 47593481359. Record acceptance in #14 before selecting #12. No product repair yet.",
+  "next_action": "Review ORG-001: concise QA-focused prose, registered display crops with original custody, and strict documentation checks at the new head. Record acceptance in #14 before selecting #12. No product repair yet.",
   "next_issue": 12,
   "comparison_run": "47591005686"
 }

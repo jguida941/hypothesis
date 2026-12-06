@@ -39,7 +39,7 @@ The checked-in comparison page links to CI rather than storing PASS/FAIL rows. T
 
 ## Screenshot custody
 
-Copy the original user-provided PNGs to `fork_checks/records/upstream/pr-5000.png` and `fork_checks/records/upstream/pr-5006.png` without editing them. The registered SHA-256 values are in [screenshots.json](records/upstream/screenshots.json). Render to generate image links to original comments. The strict check exits 2 while either is missing. `check --allow-missing-screenshots` validates other structure only; it does not satisfy screenshot acceptance.
+Retain the original user-provided PNGs unchanged. For presentation, use a rectangular, lossless crop containing the complete comment. Register the original and derived file digests, original dimensions, crop coordinates (left, top, right, bottom; right/bottom exclusive), and decoded RGBA pixel digest in [screenshots.json](records/upstream/screenshots.json). Verify the crop pixels against the original rectangle before registering it. The projection checks file identities, bounds and dimensions and links each crop to the original comment; it does not independently decode and compare pixels. Missing originals or crops block the strict check. Never replace evidence with a recreated quote.
 
 ## Check boundaries
 
