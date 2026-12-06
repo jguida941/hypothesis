@@ -69,6 +69,8 @@ def validate_run(manifest, reports, registry, suite):
     expected = names(suite)
     require(expected and expected <= registry.keys(), "Missing case registry entries")
     versions = set()
+    jobs = set()
+    artifacts = set()
     require(len(manifest["reports"]) == len(reports) >= 2, "Incomplete report matrix")
     for entry, raw in zip(manifest["reports"], reports):
         version = entry["version"]
@@ -76,8 +78,10 @@ def validate_run(manifest, reports, registry, suite):
                 "Duplicate or invalid interpreter")
         versions.add(version)
         require(entry["file"] == f"python-{version}.json", "Unexpected report filename")
-        number(entry["job"])
-        number(entry["artifact"])
+        job, artifact = number(entry["job"]), number(entry["artifact"])
+        require(job not in jobs and artifact not in artifacts, "Duplicate job or artifact")
+        jobs.add(job)
+        artifacts.add(artifact)
         require(digest(raw) == sha(entry["sha256"], 64), "Report digest mismatch")
         report = json.loads(raw, object_pairs_hook=unique)
         require(report["python"].startswith(version + "."), "Interpreter mismatch")
@@ -114,11 +118,16 @@ def current():
     folder = RECORDS / run
     manifest = load(folder / "run.json")
     require(manifest["run"] == run, "Run directory mismatch")
-    reports = [(folder / entry["file"]).read_bytes() for entry in manifest["reports"]]
+    reports = []
+    for entry in manifest["reports"]:
+        require(re.fullmatch(r"3\.\d+", entry["version"]) and
+                entry["file"] == f"python-{entry['version']}.json", "Invalid report path")
+        reports.append((folder / entry["file"]).read_bytes())
     # Resolve exact Git objects, not current working tree source.
     for side in ("baseline", "candidate"):
-        require(git("rev-parse", "--verify", manifest[side] + "^{commit}").decode().strip()
-                == manifest[side], "Revision unavailable")
+        revision = sha(manifest[side], 40)
+        require(git("rev-parse", "--verify", revision + "^{commit}").decode().strip()
+                == revision, "Revision unavailable")
     suite = git("show", manifest["candidate"] + ":fork_checks/test_correctness.py")
     expected = validate_run(manifest, reports, registry, suite)
     return state, registry, manifest, [json.loads(raw) for raw in reports], expected
@@ -235,6 +244,11 @@ def record(args):
     print(f"Recorded {args.run}. Select it explicitly in state.json; do not edit old records.")
 
 
+def check_projections(files):
+    for path, content in files.items():
+        require(path.read_text(encoding="utf-8") == content, f"Stale view: {path.name}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -258,8 +272,7 @@ def main():
         for path, content in files.items():
             path.write_text(content, encoding="utf-8")
     elif args.command == "check":
-        for path, content in files.items():
-            require(path.read_text(encoding="utf-8") == content, f"Stale view: {path.name}")
+        check_projections(files)
         for name in DOCS:
             prose = (ROOT / name).read_text(encoding="utf-8")
             require("\u2014" not in prose, f"Em dash in maintained prose: {name}")
@@ -274,8 +287,17 @@ def main():
         print("Projection and source checks passed; no semantic acceptance implied.")
     else:
         state, _, manifest, _, _ = data
-        print(json.dumps({"branch": git("branch", "--show-current").decode().strip(),
+        actual_branch = git("branch", "--show-current").decode().strip()
+        baseline_ref = state["baseline_ref"]
+        require(baseline_ref == "refs/remotes/origin/master", "Unexpected baseline ref")
+        baseline_tip = subprocess.run(["git", "rev-parse", "--verify", baseline_ref], cwd=ROOT,
+                                      capture_output=True, text=True)
+        baseline_tip = baseline_tip.stdout.strip() if baseline_tip.returncode == 0 else None
+        print(json.dumps({"branch": actual_branch,
+                          "expected_branch": state["branch"],
                           "head": git("rev-parse", "HEAD").decode().strip(),
+                          "observed_baseline_ref": baseline_tip,
+                          "baseline_matches_tested": baseline_tip == manifest["baseline"] if baseline_tip else None,
                           "dirty": git("status", "--short").decode().splitlines(),
                           "selected_issue": REPO + "/issues/" + str(state["selected_issue"]),
                           "next_action": state["next_action"],

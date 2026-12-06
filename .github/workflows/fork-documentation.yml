@@ -8,6 +8,7 @@ on:
       - 'AGENTS.md'
       - 'CORRECTNESS_LOG.md'
       - 'fork_checks/project.py'
+      - 'fork_checks/test_project.py'
       - 'fork_checks/state.json'
       - 'fork_checks/cases.json'
       - 'fork_checks/records/**'
@@ -31,4 +32,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -B fork_checks/project.py orient
+      - run: python3 -B -m unittest discover -s fork_checks -p test_project.py -v
       - run: python3 -B fork_checks/project.py check

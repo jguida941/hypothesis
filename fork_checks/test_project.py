@@ -1,0 +1,96 @@
+"""Cheap counterexamples for the evidence projection, not product assurance."""
+import copy
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import project
+
+
+class ProjectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = project.current()
+        _, cls.registry, cls.manifest, _, _ = cls.data
+        folder = project.RECORDS / cls.manifest["run"]
+        cls.raw = [(folder / e["file"]).read_bytes() for e in cls.manifest["reports"]]
+        cls.suite = project.git("show", cls.manifest["candidate"] + ":fork_checks/test_correctness.py")
+
+    def test_original_reports_and_projection(self):
+        project.validate_run(self.manifest, self.raw, self.registry, self.suite)
+        project.check_projections(project.projections(self.data)[0])
+
+    def test_changed_report_refused(self):
+        with self.assertRaisesRegex(ValueError, "Report digest mismatch"):
+            project.validate_run(self.manifest, [self.raw[0] + b" ", *self.raw[1:]],
+                                 self.registry, self.suite)
+
+    def mutate(self, change, expected):
+        manifest = copy.deepcopy(self.manifest)
+        report = json.loads(self.raw[0])
+        change(report)
+        raw = json.dumps(report).encode()
+        manifest["reports"][0]["sha256"] = project.digest(raw)
+        with self.assertRaisesRegex(ValueError, expected):
+            project.validate_run(manifest, [raw, *self.raw[1:]], self.registry, self.suite)
+
+    def test_wrong_revision_refused_even_with_matching_digest(self):
+        self.mutate(lambda r: r["candidate"].update(revision="0" * 40), "wrong revision")
+
+    def test_incomplete_execution_refused(self):
+        self.mutate(lambda r: r["candidate"].update(complete=False), "incomplete run")
+
+    def test_missing_case_refused(self):
+        self.mutate(lambda r: r["baseline"]["tests"].pop(next(iter(r["baseline"]["tests"]))),
+                    "Case inventory mismatch")
+
+    def test_unknown_status_refused(self):
+        self.mutate(lambda r: next(iter(r["baseline"]["tests"].values())).update(status="GREEN"),
+                    "Invalid outcome")
+
+    def test_wrong_suite_refused(self):
+        with self.assertRaisesRegex(ValueError, "Suite digest mismatch"):
+            project.validate_run(self.manifest, self.raw, self.registry, self.suite + b"\n")
+
+    def test_duplicate_job_refused(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["reports"][1]["job"] = manifest["reports"][0]["job"]
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            project.validate_run(manifest, self.raw, self.registry, self.suite)
+
+    def test_stale_markdown_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "view.md"
+            path.write_text("old")
+            with self.assertRaisesRegex(ValueError, "Stale view"):
+                project.check_projections({path: "new"})
+            path.write_text("new")
+            project.check_projections({path: "new"})
+
+    def test_screenshot_presence_and_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "records/upstream"
+            folder.mkdir(parents=True)
+            raw = b"\x89PNG\r\n\x1a\nfixture"
+            row = {"file": "pr-1.png", "title": "fixture",
+                   "source": "https://github.com/example/example/pull/1",
+                   "sha256": project.digest(raw)}
+            (folder / "screenshots.json").write_text(json.dumps([row]))
+            with patch.object(project, "FORK", root):
+                section, missing = project.screenshots()
+                self.assertEqual(missing, ["pr-1.png"])
+                self.assertNotIn("![", section)
+                path = folder / "pr-1.png"
+                path.write_bytes(raw)
+                section, missing = project.screenshots()
+                self.assertEqual(missing, [])
+                self.assertIn("![fixture](records/upstream/pr-1.png)", section)
+                path.write_bytes(raw + b"x")
+                with self.assertRaisesRegex(ValueError, "Original screenshot bytes differ"):
+                    project.screenshots()
+
+if __name__ == "__main__":
+    unittest.main()
