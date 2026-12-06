@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 30,
+  "revision": 31,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Check remaining finite strategy and namespace behavior. Keep #34 and #35 registered and distinct from existing defects; preserve original comparison and observation artifacts on the qualification branch. Preserve separate Python 3.15 Base64 coverage and #15 branch hold. Keep upstream 4667e406 and product f43fb15a unchanged; complete #17 measurements before production changes. #13 and #11 remain open.",
+  "next_action": "Review paired comparison of the registered #26 external enum strategy and local enum control, retain the original reports and artifacts, and preserve all prior case identities. Reconstruction observations from run 47663315531 are archived on the qualification branch. Then complete #17 controlled generation measurements before selecting production repairs. Preserve separate #34/#35 ownership, Python 3.15 Base64 coverage, #15 branch hold, frozen upstream 4667e406/product f43fb15a, and open #13/#11.",
   "next_issue": 11,
   "comparison_run": "47657114120"
 }

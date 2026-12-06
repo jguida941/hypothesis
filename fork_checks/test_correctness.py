@@ -1928,6 +1928,8 @@ def finite_strategy_cases(tmp_path, monkeypatch):
 
     module = load_fixture(tmp_path, monkeypatch, "gw_finite_strategy_cases", '''\
 import cmath
+import enum
+import http
 import math
 from typing import NewType
 from hypothesis import strategies as st
@@ -1941,8 +1943,15 @@ ActualEllipsis = NewType("ActualEllipsis", object)
 SameName = NewType("SameName", object)
 SameObject = NewType("SameObject", object)
 DistinctName = NewType("DistinctName", object)
+External = NewType("External", http.HTTPStatus)
+
+class Local(enum.Enum):
+    A = 1
+    B = 2
 
 def value_key(value):
+    if isinstance(value, enum.Enum):
+        return ("enum", type(value), value.name)
     if type(value) is int:
         return ("int", value)
     if value is Ellipsis:
@@ -1983,6 +1992,12 @@ def same_object(value: SameObject):
 def distinct_name(value: DistinctName):
     record("distinct_name", value)
 
+def external_enum(value: External):
+    record("external_enum", value)
+
+def local_enum(value: Local):
+    record("local_enum", value)
+
 DOMAINS = {
     "sample_512": tuple(range(512)),
     "sample_513": tuple(range(513)),
@@ -1992,6 +2007,8 @@ DOMAINS = {
     "same_name": (math.sqrt, cmath.sqrt),
     "same_object": (math.sqrt, math.sqrt),
     "distinct_name": (math.sqrt, math.floor),
+    "external_enum": tuple(http.HTTPStatus),
+    "local_enum": tuple(Local),
 }
 
 def register():
@@ -2006,6 +2023,7 @@ def register():
         ("distinct_name", DistinctName),
     ):
         st.register_type_strategy(type_, st.sampled_from(DOMAINS[name]))
+    st.register_type_strategy(External, st.sampled_from(http.HTTPStatus))
 ''')
     try:
         with mock.patch.dict(_global_type_lookup):
@@ -2093,4 +2111,16 @@ def test_GW_028_sampled_binding(finite_strategy_cases):
 def test_GW_028_sampled_binding_controls(finite_strategy_cases):
     check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
         "same_object", "distinct_name",
+    )))
+
+
+def test_GW_019_external_enum_import(finite_strategy_cases):
+    check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
+        "external_enum",
+    )))
+
+
+def test_GW_019_external_enum_control(finite_strategy_cases):
+    check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
+        "local_enum",
     )))

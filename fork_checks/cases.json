@@ -385,5 +385,15 @@
     "issue": 35,
     "role": "control",
     "title": "Same-object and distinct-name sampled controls"
+  },
+  "test_GW_019_external_enum_import": {
+    "issue": 26,
+    "role": "defect",
+    "title": "External enum strategy dependency"
+  },
+  "test_GW_019_external_enum_control": {
+    "issue": 26,
+    "role": "control",
+    "title": "Local enum strategy control"
   }
 }
