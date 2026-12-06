@@ -1,4 +1,4 @@
-name: Observe Python 3.15 Base64 default semantics
+name: Bounded Ghostwriter behavior observations
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -10,79 +10,47 @@ jobs:
   observe:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    env:
+      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
+      CANDIDATE: f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7658c5372966587007b499f620eadf38d7243c46
+          ref: '${{ github.sha }}'
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.15.2'
-      - name: Compare captured default literals with their actual runtime defaults
+          python-version: '3.14'
+      - name: Build matched distributions and execute generated tests
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/base64-observation"
-          python - "$RUNNER_TEMP/base64-observation/observation.json" <<'PY'
-          import ast
-          import base64
-          import hashlib
-          import inspect
-          import json
-          import pathlib
-          import sys
-          import zipfile
-
-          archive = pathlib.Path("fork_checks/records/native-archives/47600297685/15967141355.zip")
-          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          assert digest == "ac90eb198c16c0e6bad1c103fbd7ef2cfd23b111e5faba2c54c7a3de89c42a89"
-          with zipfile.ZipFile(archive) as z:
-              before = z.read("baseline-base64-observation.txt")
-              after = z.read("candidate-base64-observation.txt")
-          assert before == after
-          marker = "# This test code was written by the "
-          source = marker + after.decode().split(marker)[1]
-          tree = ast.parse(source)
-          test = next(n for n in tree.body if isinstance(n, ast.FunctionDef))
-          given = next(n for n in test.decorator_list if isinstance(n, ast.Call))
-          emitted = {}
-          for kw in given.keywords:
-              if kw.arg in ("validate", "ignorechars"):
-                  assert isinstance(kw.value, ast.Call)
-                  assert isinstance(kw.value.func, ast.Attribute) and kw.value.func.attr == "just"
-                  emitted[kw.arg] = ast.literal_eval(kw.value.args[0])
-          assert set(emitted) == {"validate", "ignorechars"}
-          signature = inspect.signature(base64.b64decode)
-          defaults = {k: signature.parameters[k].default for k in emitted}
-          assert all(type(defaults[k]) is type(emitted[k]) and defaults[k] == emitted[k] for k in emitted)
-          assert all(defaults[k] is not emitted[k] for k in emitted)
-          def observe(value, kwargs):
-              try:
-                  result = base64.b64decode(value, **kwargs)
-                  return {"kind": "return", "value": repr(result)}
-              except Exception as e:
-                  return {"kind": "exception", "type": type(e).__name__, "message": str(e)}
-          rows = []
-          for sample in (b"YQ==", b"YQ==\n", b"YWI="):
-              omitted = observe(sample, {})
-              for key in emitted:
-                  real = observe(sample, {key: defaults[key]})
-                  reconstructed = observe(sample, {key: emitted[key]})
-                  rows.append({"sample": repr(sample), "argument": key, "omitted": omitted,
-                               "real_default": real, "generated_literal": reconstructed,
-                               "difference": real != reconstructed})
-          report = {"python": sys.version, "source_archive_sha256": digest,
-                    "generated_source_sha256": hashlib.sha256(source.encode()).hexdigest(),
-                    "signature": str(signature), "observations": rows}
-          rendered = json.dumps(report, indent=2) + "\n"
-          pathlib.Path(sys.argv[1]).write_bytes(rendered.encode("utf-8"))
-          print("OBSERVATION_JSON=" + json.dumps(report, separators=(",", ":")))
-          PY
+          root="$RUNNER_TEMP/seed-probe"
+          mkdir -p "$root/evidence"
+          cp fork_checks/probes/ghostwriter_seed_probe.py "$root/"
+          cp "$root/ghostwriter_seed_probe.py" "$root/evidence/"
+          git worktree add --detach "$root/baseline" "$BASELINE"
+          git worktree add --detach "$root/candidate" "$CANDIDATE"
+          python -m venv "$root/common"
+          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" pytest sortedcontainers 'maturin>=1.9.4,<2'
+          "$root/common/bin/python" -m pip freeze > "$root/evidence/common-dependencies.txt"
+          for side in baseline candidate; do
+            git -C "$root/$side" rev-parse HEAD > "$root/evidence/$side-revision.txt"
+            venv="$root/$side-env"
+            python -m venv "$venv"
+            "$venv/bin/python" -m pip install -r "$root/evidence/common-dependencies.txt"
+            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$root/evidence/$side-build.log"
+            "$venv/bin/python" -m pip freeze > "$root/evidence/$side-freeze.txt"
+            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_seed_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
+          done
+          diff -u <(grep -vi '^hypothesis' "$root/evidence/baseline-freeze.txt") <(grep -vi '^hypothesis' "$root/evidence/candidate-freeze.txt")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: python315-base64-observation
-          path: '${{ runner.temp }}/base64-observation/'
+          name: ghostwriter-seed-observations
+          path: '${{ runner.temp }}/seed-probe/evidence/'
           if-no-files-found: error
           retention-days: 90
