@@ -9,8 +9,10 @@ Historical observations with original sources. This is not a work queue or a cla
 
 <!-- screenshots:start -->
 
-- Original screenshot pending upload: [PR #5000: decision and rationale](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628).
-- Original screenshot pending upload: [PR #5006: declined independent contribution](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599).
+[![PR #5000: decision and rationale](records/upstream/pr-5000.png)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628)
+
+[![PR #5006: declined independent contribution](records/upstream/pr-5006.png)](https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599)
+
 
 <!-- screenshots:end -->
 
