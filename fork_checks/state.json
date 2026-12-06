@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 15,
+  "revision": 16,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Continue #13 on frozen upstream 4667e406 and product f43fb15a. Native run 47611150465 confirmed #22 numeric annotation failures and new #23 nested-value import omissions and #24 same-name callback identity loss; original observation reports for this and run 47604494119 are retained at 2dde40d0 on work/compare-001-native-qualification. Next reproduce #21 exception-class equivalence and #18 exc/exc_type binding variants through the installed public API, register observed defects with stable controls, investigate remaining #22 annotation and dependency variants, and retain contrary observations. Preserve #16, all original evidence including full ZIP custody still owed, and #15 branch hold. Review responsible abstractions after discovery; collect controlled measurements/profile under #17 before product repairs. Qualify remaining compatibility/API and actual incoming-sync scope; review callable-prototype repair #11. No new repair acceptance until review route is qualified.",
+  "next_action": "Add registered regression cases for #18, #19 and #21-#24 using original reports retained on work/compare-001-native-qualification at 2dde40d0 and b09ce5ff. Reproduce remaining annotation and dependency cases in #22. Keep upstream 4667e406 and product f43fb15a unchanged; retain #16 evidence and #15 branch hold, including outstanding producer ZIP archival. Complete #17 measurements before production changes. #13 remains open for compatibility/API and upstream-sync qualification; #11 remains pending repair review.",
   "next_issue": 11,
   "comparison_run": "47595499355"
 }
