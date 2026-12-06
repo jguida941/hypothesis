@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 11,
+  "revision": 12,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Complete #13: review supported behavior and remaining interpreter/platform scope; measure paired generation and qualification costs; verify upstream synchronization. Then review the existing callable-prototype repair for #11 before new product code; preserve #10 as unresolved.",
+  "next_action": "Review #13's completed Linux CPython paired matrix and measured costs; preserve the confirmed Python 3.15 Base64 defect (#16) and verified original archives. Qualify remaining relevant compatibility/API and actual upstream-sync scope without product repairs or snapshot waivers. Then review the existing callable-prototype repair (#11).",
   "next_issue": 11,
   "comparison_run": "47595499355"
 }
