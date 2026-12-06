@@ -12,6 +12,7 @@ from unittest import mock
 
 import pytest
 from hypothesis import given, settings, strategies as st
+from hypothesis.errors import Unsatisfiable
 from hypothesis.extra import ghostwriter
 
 
@@ -241,3 +242,39 @@ def test_SHARED_001_already_upstream():
         assert a == b, (a, b)
 
     check()
+
+
+# Educational controls: the same tests must pass on upstream AND the fork.
+def educational_placeholder(opaque_argument):
+    assert opaque_argument == 7
+
+
+def test_EDU_001_explicit_placeholder():
+    source = ghostwriter.fuzz(educational_placeholder)
+    assert "# TODO: replace st.nothing()" in source
+    assert "st.nothing()" in source
+    with pytest.raises(Unsatisfiable):
+        generated_test(source)()
+    completed = source.replace("st.nothing()", "st.just(7)")
+    generated_test(completed)()
+
+
+def educational_increment(number: int) -> int:
+    assert isinstance(number, int)
+    return number + 1
+
+
+def test_EDU_002_known_inference():
+    source = ghostwriter.fuzz(educational_increment)
+    assert "st.nothing()" not in source
+    assert "# TODO:" not in source
+    assert source == ghostwriter.fuzz(educational_increment)
+    generated_test(source)()
+
+
+def test_EDU_003_property_choice():
+    # A no-error property is weaker than idempotence; the user chooses.
+    fuzz(educational_increment)
+    source = ghostwriter.idempotent(educational_increment)
+    with pytest.raises(AssertionError):
+        generated_test(source)()

@@ -69,7 +69,15 @@ def compare_side(root, revision, label, scratch, output, lock, suite, names, env
         added = True
         if capture(["git", "rev-parse", "HEAD"], worktree, env) != revision:
             raise RuntimeError("checkout revision mismatch")
-        python = environment(scratch / f"venv-{label}")
+        venv_path = scratch / f"venv-{label}"
+        python = environment(venv_path)
+        # The maturin build backend launches its executable by name.
+        # With --no-build-isolation it must be on the subprocess PATH.
+        env = dict(
+            env,
+            PATH=str(Path(python).parent) + os.pathsep + env.get("PATH", os.defpath),
+            VIRTUAL_ENV=str(venv_path),
+        )
         run(
             [python, "-m", "pip", "install", "-r", str(lock)],
             output, env, output / f"{label}-dependencies.log",

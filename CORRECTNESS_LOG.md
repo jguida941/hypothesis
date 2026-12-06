@@ -16,7 +16,7 @@ The [fork issue tracker](https://github.com/jguida941/hypothesis/issues) owns de
 | Latest comparison evidence | [Run 47588698220](https://github.com/jguida941/hypothesis/actions/runs/47588698220), Python 3.12 and 3.14 |
 | Qualification | **Blocked before tests:** [#12](https://github.com/jguida941/hypothesis/issues/12) |
 
-The first workflow completed but both revisions failed during package builds on both interpreters. All 13 cases were reported as NOT RUN. No claim of a verified behavioral advantage is made yet. Historical upstream reproductions and previous patch-specific test results remain linked from the owning issues.
+The first workflow completed but both revisions failed during package builds on both interpreters. All 13 original cases were reported as NOT RUN. Both retained artifacts show `FileNotFoundError: [Errno 2] No such file or directory: 'maturin'` during metadata generation, despite `maturin==1.16.0` in each common dependency lock. The runner now supplies each virtual environment's executable directory on the subprocess PATH. A new run is required to verify the repair; [#12](https://github.com/jguida941/hypothesis/issues/12) remains open. No claim of a verified behavioral advantage is made yet. Historical upstream reproductions and previous patch-specific test results remain linked from the owning issues.
 
 ## Defect-by-defect results
 
@@ -56,6 +56,14 @@ Outputs include `comparison.md`, `comparison.json`, JUnit XML, pytest and build 
 The [fork's purpose and semantic preservation principle](README.md#why-this-fork-exists) distinguish known information from information Ghostwriter cannot infer. The experiment is not qualified merely because defect cases pass. Explicit TODOs and unknown-type placeholders must remain meaningful, and ordinary generated tests and supported properties must still work.
 
 [QUAL-001 (#13)](https://github.com/jguida941/hypothesis/issues/13) owns the additional positive controls, native regression/compatibility requirements and cost measurements. Compare production and test changes, dependencies and API behavior, generation and CI runtime, and sync/repair effort at pinned revisions. Use the same environments and workload; publish observed deltas, including regressions. No maintenance-cost claim follows from a conflict-free merge alone.
+
+The shared comparison suite includes three educational controls. They must pass on both revisions; a fork-only failure is a regression, not a correctness improvement. They were not part of the original blocked 13-case run.
+
+| Control | Intended behavior | Upstream | Fork |
+| --- | --- | --- | --- |
+| `test_EDU_001_explicit_placeholder` | Unknown input retains an explicit TODO and empty strategy; filling the gap yields a working test | NOT RUN | NOT RUN |
+| `test_EDU_002_known_inference` | Known input annotation produces an executable, deterministic test with no placeholder | NOT RUN | NOT RUN |
+| `test_EDU_003_property_choice` | Fuzzing passes a non-raising function; explicitly selecting idempotence detects the target's actual violation | NOT RUN | NOT RUN |
 
 These controls and cost measurements are **not yet qualified**. The initial paired run is blocked by [#12](https://github.com/jguida941/hypothesis/issues/12). Keep this index tied to actual evidence and record new results here when available.
 

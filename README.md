@@ -22,6 +22,12 @@ Our question is whether correcting known semantic defects requires sacrificing t
 
 **Best effort should mean incomplete when necessary, not silently incorrect when the semantics are already known.** A test generator can leave users meaningful work to do without changing the meaning of their code.
 
+[![Ghostwriter's educational purpose and semantic preservation: two compatible goals](fork_checks/educational-contract.svg)](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628)
+
+The upstream maintainer [explained the closure](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628) by saying that having small mistakes encouraged immediate user editing and that further Ghostwriter code and CI tests were not a worthwhile investment. We distinguish an explicit gap in inferred information from a defect that silently changes information already available to the generator. We test whether the former can be preserved while the latter is corrected. The statement is historical context, not a promise that upstream will never accept another patch.
+
+This distinction also follows the upstream [description of Ghostwriter's research and educational goals](https://github.com/HypothesisWorks/hypothesis/blob/4667e406e2370db04d307f569294e02ed985a59b/hypothesis/docs/reference/integrations.rst#L14-L49). Our focus is preserving those goals, not replacing Hypothesis or asserting a personal motive.
+
 | Intentional educational limitations we preserve | Semantic defects we aim to correct |
 | --- | --- |
 | Explicit TODOs for unknown strategies | Changing known literal values |
