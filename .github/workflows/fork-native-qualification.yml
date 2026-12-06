@@ -1,4 +1,4 @@
-name: Ghostwriter finite value observations
+name: Retain comparison artifacts
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -6,55 +6,88 @@ on:
       - '.github/workflows/fork-native-qualification.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
-  observe:
+  record:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.14']
-    timeout-minutes: 15
-    env:
-      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
-      CANDIDATE: f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '${{ github.sha }}'
+          ref: 'bcb566bb678fa28d6a51eaf77fd741dcccfd8b3d'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '${{ matrix.python }}'
-      - name: Build matched distributions and execute generated tests
+          python-version: '3.12'
+      - name: Verify and record original artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/seed-probe"
-          mkdir -p "$root/evidence"
-          cp fork_checks/probes/ghostwriter_finite_probe.py "$root/"
-          cp "$root/ghostwriter_finite_probe.py" "$root/evidence/"
-          git worktree add --detach "$root/baseline" "$BASELINE"
-          git worktree add --detach "$root/candidate" "$CANDIDATE"
-          python -m venv "$root/common"
-          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" pytest sortedcontainers 'maturin>=1.9.4,<2'
-          "$root/common/bin/python" -m pip freeze > "$root/evidence/common-dependencies.txt"
-          for side in baseline candidate; do
-            git -C "$root/$side" rev-parse HEAD > "$root/evidence/$side-revision.txt"
-            venv="$root/$side-env"
-            python -m venv "$venv"
-            "$venv/bin/python" -m pip install -r "$root/evidence/common-dependencies.txt"
-            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$root/evidence/$side-build.log"
-            "$venv/bin/python" -m pip freeze > "$root/evidence/$side-freeze.txt"
-            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_finite_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
-          done
-          diff -u <(grep -vi '^hypothesis' "$root/evidence/baseline-freeze.txt") <(grep -vi '^hypothesis' "$root/evidence/candidate-freeze.txt")
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ghostwriter-finite-observations-${{ matrix.python }}
-          path: '${{ runner.temp }}/seed-probe/evidence/'
-          if-no-files-found: error
-          retention-days: 90
+          python3 -B - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import zipfile
+          
+          rows = json.loads("[[47652144174,15988857654,\"f51fcbe13579ca9085bd5c812ea85f9691d3d587321c67fe8430399106aa1dc3\",103768,\"fork-comparison-1-python-3.12\",\"b8fa5a43d168c518c08fcd3d791a16fd8a418ef0\"],[47652144174,15988753257,\"9143a507ff9830c856da23a51ba3977e9d452bf837d01c546bd332c93d207d22\",106607,\"fork-comparison-1-python-3.14\",\"8e359043b306aae4c93d03ec97fa68b7a6193e54\"],[47652307907,15988039339,\"90d76ec23c0369ab122058d9ea83cab6465bfd8f4dafe63bf0f2b749670f48eb\",49984,\"ghostwriter-finite-observations-3.12\",\"3f09e0ce9f0b4fb1a46caa626efe20bf55d3e075\"],[47652307907,15989190407,\"3378d1913cf8e0ec08ecee1ae0f545fb0519abbc2db2fc352bd1ef58a3830251\",50069,\"ghostwriter-finite-observations-3.14\",\"26c92032ab9598cbc4870af9313ce5c31869a4ba\"]]")
+          record = Path("fork_checks/records/comparisons/47652144174")
+          state_path = Path("fork_checks/state.json")
+          with tempfile.TemporaryDirectory() as scratch:
+              folder = Path(scratch)
+              archives = []
+              for run, artifact, sha, length, name, blob in rows:
+                  path = folder / f"{artifact}.zip"
+                  subprocess.run([
+                      "curl", "--fail", "--silent", "--show-error", "--location",
+                      "-H", "Accept: application/vnd.github+json",
+                      "-H", "Authorization: Bearer " + os.environ["GH_TOKEN"],
+                      "-o", str(path),
+                      f"https://api.github.com/repos/jguida941/hypothesis/actions/artifacts/{artifact}/zip",
+                  ], check=True)
+                  raw = path.read_bytes()
+                  assert len(raw) == length and hashlib.sha256(raw).hexdigest() == sha, artifact
+                  assert hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() == blob, artifact
+                  with zipfile.ZipFile(path) as z:
+                      assert z.testzip() is None
+                      if run == 47652144174:
+                          report_path = folder / f"{artifact}-comparison.json"
+                          report_path.write_bytes(z.read("comparison.json"))
+                  archives.append((f"fork_checks/records/native-archives/{run}/{artifact}.zip", raw))
+              subprocess.run([
+                  "python3", "-B", "fork_checks/project.py", "record", "--run", "47652144174",
+                  "--baseline", "4667e406e2370db04d307f569294e02ed985a59b",
+                  "--candidate", "bcb566bb678fa28d6a51eaf77fd741dcccfd8b3d",
+                  "--report", "3.12", "146090470404", "15988857654",
+                  str(folder / "15988857654-comparison.json"),
+                  "--report", "3.14", "146090470426", "15988753257",
+                  str(folder / "15988753257-comparison.json"),
+              ], check=True)
+              state = json.loads(state_path.read_text())
+              assert state["revision"] == 27 and state["selected_issue"] == 13
+              state["revision"] = 28
+              state["comparison_run"] = "47652144174"
+              state["next_action"] = "Register sampled-domain and imported-binding cases for #34 and #35 from run 47652307907. Check remaining finite strategy and namespace behavior. Preserve original artifacts and Python 3.15 Base64 coverage. Keep upstream 4667e406 and product f43fb15a unchanged; complete #17 measurements before production changes. #13 and #11 remain open; retain #15 branch hold."
+              state_path.write_text(json.dumps(state, indent=2) + "\n")
+              subprocess.run(["python3", "-B", "fork_checks/project.py", "render"], check=True)
+              subprocess.run(["python3", "-B", "fork_checks/project.py", "check"], check=True)
+              subprocess.run(["python3", "-B", "-m", "unittest", "discover", "-s", "fork_checks", "-p", "test_project.py", "-v"], check=True)
+              def emit(name, raw):
+                  payload = base64.b64encode(raw).decode("ascii")
+                  blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+                  print("ARCHIVE_FILE", name, blob, hashlib.sha256(raw).hexdigest(), len(raw))
+                  for index in range(0, len(payload), 4096):
+                      print("ARCHIVE_PART", name, index // 4096, payload[index:index + 4096])
+              for name, raw in archives:
+                  emit(name, raw)
+              for path in [record / "run.json", record / "python-3.12.json", record / "python-3.14.json",
+                           state_path, Path("CORRECTNESS_LOG.md"), Path("fork_checks/UPSTREAM.md")]:
+                  emit(str(path), path.read_bytes())
+          PY
