@@ -1,7 +1,7 @@
 name: Fork documentation checks
 on:
   push:
-    branches: [integration/ghostwriter-correctness]
+    branches: [development, main]
     paths:
       - 'README.md'
       - 'MISSION.md'

@@ -1,6 +1,6 @@
 # Working in the fork
 
-From the actual checkout run:
+Use `development` for active work. The state on `main` or another historical revision is a snapshot, not the current selector. From the actual checkout run:
 
 ```sh
 python3 -B fork_checks/project.py orient

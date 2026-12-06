@@ -1,13 +1,16 @@
 name: Fork correctness comparison
 on:
   push:
-    branches: [integration/ghostwriter-correctness]
+    branches: [development]
     paths:
       - 'fork_checks/compare.py'
       - 'fork_checks/test_correctness.py'
+      - 'fork_checks/project.py'
+      - 'fork_checks/cases.json'
       - '.github/workflows/fork-correctness.yml'
       - 'hypothesis/src/hypothesis/**'
-      - 'hypothesis/tests/ghostwriter/**'
+      - 'hypothesis/tests/**'
+      - 'hypothesis/rust/**'
       - 'hypothesis/pyproject.toml'
       - 'hypothesis/Cargo*'
   workflow_dispatch:

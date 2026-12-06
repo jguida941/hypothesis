@@ -150,6 +150,11 @@ def load_run(run, registry):
     return manifest, reports, suite, expected
 
 
+def selection_scope(actual_branch, expected_branch):
+    """A branch snapshot is never a second live work selector."""
+    return "development-checkout" if actual_branch == expected_branch == "development" else "historical-snapshot"
+
+
 def current():
     state = load(FORK / "state.json")
     require(state["schema"] == 1 and type(state["revision"]) is int, "Invalid state")
@@ -482,6 +487,8 @@ def main():
         baseline_tip = baseline_tip.stdout.strip() if baseline_tip.returncode == 0 else None
         print(json.dumps({"branch": actual_branch,
                           "expected_branch": state["branch"],
+                          "selection_scope": selection_scope(actual_branch, state["branch"]),
+                          "selection_owner": REPO + "/blob/development/fork_checks/state.json",
                           "head": git("rev-parse", "HEAD").decode().strip(),
                           "observed_baseline_ref": baseline_tip,
                           "baseline_matches_tested": baseline_tip == manifest["baseline"] if baseline_tip else None,

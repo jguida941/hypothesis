@@ -6,7 +6,7 @@ One owner per question. This fork owns its public documentation, work selection 
 | --- | --- |
 | What is the fork for? | [README](../README.md) and [mission](../MISSION.md) (principles) |
 | Why was it created? | [Upstream record](UPSTREAM.md) and original sources |
-| What is selected and next? | [state.json](state.json), not chat or handoff Markdown |
+| What is selected and next? | [`development:fork_checks/state.json`](https://github.com/jguida941/hypothesis/blob/development/fork_checks/state.json), not chat or historical branch snapshots |
 | What must each defect establish? | [Owning GitHub issue](https://github.com/jguida941/hypothesis/issues) |
 | Which executable check belongs to which issue? | [cases.json](cases.json) |
 | What happened at a particular revision? | Original [comparison reports](records/comparisons/) and linked run artifacts |
@@ -15,7 +15,7 @@ One owner per question. This fork owns its public documentation, work selection 
 
 ## Work sequence
 
-1. Run `python3 -B fork_checks/project.py orient`. Inspect branch, HEAD, dirty changes, selected issue, evidence identities, and pending attachments. Read the actual issue and relevant source. The view does not authorize work. Inspect the actual working suite and tracked product changes; a prior comparison does not cover them automatically.
+1. Run `python3 -B fork_checks/project.py orient`. Inspect branch, HEAD, dirty changes, selected issue, evidence identities, and pending attachments. Read the actual issue and relevant source. The view does not authorize work. A checkout outside `development` displays historical selection only; resolve the live development checkout before selecting or changing work. Inspect the actual working suite and tracked product changes; a prior comparison does not cover them automatically.
 2. Use the [defect](templates/defect.md) or [documentation](templates/documentation.md) issue template. Register reproduction, affected contract, scope, positive control and acceptance criteria before repair work. Label product defects `bug` and documentation work `documentation`. Add the stable case name and issue link to `cases.json` in the same change as its executable test. Retain case identities and owners for historical comparisons. New registered cases outside the selected evidence display NOT OBSERVED. Keep one selected issue in `state.json`; change its revision when selection or next action changes.
 3. Reproduce upstream, repair only the responsible boundary, and run the same external checks and applicable native suite against pinned revisions. Keep the raw outputs and inspect exact failure causes. No product fix is accepted merely because integration or a workflow succeeded.
 4. Record a completed comparison using the original JSON outputs (not retyped summaries), exact baseline and candidate, and run/job/artifact IDs:
@@ -39,4 +39,4 @@ The checked-in comparison page links to CI rather than storing PASS/FAIL rows. T
 
 ## Check boundaries
 
-Run the cheap projection controls with `python3 -B -m unittest discover -s fork_checks -p test_project.py -v`. They challenge stale Markdown, changed report bytes, wrong revisions, incomplete runs, missing cases, invalid outcomes, wrong suite bytes, and duplicate jobs. The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream baseline and use a scoped fork branch or the designated integration branch. No automatically scheduled repair, upstream write or acceptance.
+Run the cheap projection controls with `python3 -B -m unittest discover -s fork_checks -p test_project.py -v`. They challenge stale Markdown, changed report bytes, wrong revisions, incomplete runs, missing cases, invalid outcomes, wrong suite bytes, and duplicate jobs. The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream mirror. Branch scoped repairs from `development`, review their exact evidence before integration, and advance `main` only to an explicitly reviewed development checkpoint. Preserve case identities, retained evidence and the upstream ancestry check on promotion. A promotion does not itself accept a defect. Retire old branches only after proving that their unique history and evidence have a verified recovery reference. No automatically scheduled repair, upstream write or acceptance.

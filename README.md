@@ -24,6 +24,6 @@ Ghostwriter is the initial focus after upstream [declined outstanding patches on
 | [Development process](fork_checks/WORKFLOW.md) | Evidence and maintenance workflow |
 | [Agent entry](AGENTS.md) | Resume from the actual checkout |
 
-Fork `master` remains the upstream-only baseline. Fork work lives on `integration/ghostwriter-correctness`. The PyPI command `pip install hypothesis` installs upstream, not this fork.
+Branch roles: `master` is the upstream-only mirror, `development` owns active fork work, and `main` holds the reviewed public product checkpoint. Current selection and evidence are maintained on [`development`](https://github.com/jguida941/hypothesis/tree/development); the public checkpoint is not a claim of complete upstream compatibility. The PyPI command `pip install hypothesis` installs upstream, not this fork.
 
 Original project: [documentation](https://hypothesis.readthedocs.io/en/latest/) | [website](https://hypothesis.works/) | [license](LICENSE.txt).

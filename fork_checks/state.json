@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 10,
-  "branch": "integration/ghostwriter-correctness",
+  "revision": 11,
+  "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Complete #13: review supported behavior and remaining interpreter/platform scope; measure paired generation and qualification costs; verify upstream synchronization. Then prioritize #10's unresolved operation-identity defect without weakening accepted regressions.",
-  "next_issue": 10,
+  "next_action": "Complete #13: review supported behavior and remaining interpreter/platform scope; measure paired generation and qualification costs; verify upstream synchronization. Then review the existing callable-prototype repair for #11 before new product code; preserve #10 as unresolved.",
+  "next_issue": 11,
   "comparison_run": "47595499355"
 }

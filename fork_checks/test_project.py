@@ -23,6 +23,15 @@ class ProjectionTests(unittest.TestCase):
         cls.data = ({}, cls.registry, cls.manifest,
                     [json.loads(raw) for raw in cls.raw], expected)
 
+    def test_selection_scope_is_bound_to_development_checkout(self):
+        self.assertEqual(project.selection_scope("development", "development"),
+                         "development-checkout")
+        for branch in ("main", "master", "integration/ghostwriter-correctness", "", "fix/example"):
+            with self.subTest(branch=branch):
+                self.assertEqual(project.selection_scope(branch, "development"),
+                                 "historical-snapshot")
+        self.assertEqual(project.selection_scope("main", "main"), "historical-snapshot")
+
     def test_original_reports_and_projection(self):
         project.validate_run(self.manifest, self.raw, self.registry, self.suite)
         project.check_projections(project.projections(project.current())[0])
