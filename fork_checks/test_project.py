@@ -12,15 +12,20 @@ import project
 class ProjectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = project.current()
-        _, cls.registry, cls.manifest, _, _ = cls.data
-        folder = project.RECORDS / cls.manifest["run"]
-        cls.raw = [(folder / e["file"]).read_bytes() for e in cls.manifest["reports"]]
-        cls.suite = project.git("show", cls.manifest["candidate"] + ":fork_checks/test_correctness.py")
+        # Projection behavior is tested against a fixed historical record.
+        # A newly selected product comparison must not change these fixtures.
+        cls.registry = json.loads(project.git(
+            "show", "e17bf44267f701f5d6c063dc6bd282be74b0707e:fork_checks/cases.json"
+        ))
+        cls.manifest, cls.raw, cls.suite, expected = project.load_run(
+            "47591005686", cls.registry
+        )
+        cls.data = ({}, cls.registry, cls.manifest,
+                    [json.loads(raw) for raw in cls.raw], expected)
 
     def test_original_reports_and_projection(self):
         project.validate_run(self.manifest, self.raw, self.registry, self.suite)
-        project.check_projections(project.projections(self.data)[0])
+        project.check_projections(project.projections(project.current())[0])
 
     def test_changed_report_refused(self):
         with self.assertRaisesRegex(ValueError, "Report digest mismatch"):
@@ -126,6 +131,81 @@ class ProjectionTests(unittest.TestCase):
             registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
             by_version, expected, manifest["run"])
         self.assertFalse(passed)
+
+    def test_retained_pass_loss_refused_even_when_upstream_fails(self):
+        _, registry, manifest, reports, expected = self.data
+        by_version = {e["version"]: copy.deepcopy(r)
+                      for e, r in zip(manifest["reports"], reports)}
+        name = "test_GW_001_literals"
+        floor = {("3.12", name), ("3.14", name)}
+        by_version["3.12"]["candidate"]["tests"][name]["status"] = "FAIL"
+        table, passed = project.render_table(
+            registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+            by_version, expected, manifest["run"], required_passes=floor)
+        self.assertFalse(passed)
+        self.assertIn("previously passing fork check is FAIL", table)
+        # An unresolved FAIL/FAIL remains allowed without a prior PASS.
+        _, passed_without_floor = project.render_table(
+            registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+            by_version, expected, manifest["run"])
+        self.assertTrue(passed_without_floor)
+
+    def test_preserved_check_cannot_disappear_or_become_inapplicable(self):
+        _, registry, manifest, reports, expected = self.data
+        by_version = {e["version"]: copy.deepcopy(r)
+                      for e, r in zip(manifest["reports"], reports)}
+        name = "test_GW_001_literals"
+        floor = {("3.12", name)}
+        self.assertEqual(
+            project.preservation_problems(by_version, expected - {name}, floor),
+            [f"{name} (3.12): previously passing case missing"])
+        by_version["3.12"]["baseline"]["tests"][name]["status"] = "SKIP"
+        by_version["3.12"]["candidate"]["tests"][name]["status"] = "SKIP"
+        changed_registry = copy.deepcopy(registry)
+        changed_registry[name]["min_python"] = "3.14"
+        _, passed = project.render_table(
+            changed_registry, manifest["baseline"], manifest["candidate"],
+            manifest["suite_sha256"], by_version, expected, manifest["run"],
+            required_passes=floor)
+        self.assertFalse(passed)
+
+    def test_floor_uses_all_retained_runs_not_selected_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "records/comparisons/1").mkdir(parents=True)
+            (root / "records/comparisons/2").mkdir(parents=True)
+            (root / "state.json").write_text(json.dumps({"comparison_run": "2"}))
+
+            def fake_load(run, registry):
+                # Separate observations; the second run loses the earlier pass.
+                name = "test_a" if run == "1" else "test_b"
+                raw = json.dumps({"candidate": {"tests": {
+                    name: {"status": "PASS"},
+                    "test_unresolved": {"status": "FAIL"},
+                }}}).encode()
+                return {"reports": [{"version": "3.12"}]}, [raw], b"", set()
+
+            with patch.object(project, "FORK", root), patch.object(
+                    project, "RECORDS", root / "records/comparisons"), patch.object(
+                    project, "load_run", side_effect=fake_load):
+                self.assertEqual(project.retained_passes({}),
+                                 {("3.12", "test_a"), ("3.12", "test_b")})
+                (root / "records/comparisons/2").rmdir()
+                with self.assertRaisesRegex(ValueError, "Selected comparison record missing"):
+                    project.retained_passes({})
+
+    def test_retained_passes_keep_unresolved_and_version_scope_distinct(self):
+        floor = project.observed_passes(self.manifest, self.raw)
+        self.assertIn(("3.12", "test_GW_001_literals"), floor)
+        self.assertIn(("3.14", "test_GW_005_nested_format"), floor)
+        self.assertNotIn(("3.12", "test_GW_007_template_expression"), floor)
+        self.assertNotIn(("3.14", "test_GW_007_template_expression"), floor)
+        _, registry, manifest, reports, expected = self.data
+        by_version = {e["version"]: r for e, r in zip(manifest["reports"], reports)}
+        _, passed = project.render_table(
+            registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+            by_version, expected, manifest["run"], required_passes=floor)
+        self.assertTrue(passed)
 
     def test_inconsistent_pytest_exit_refused(self):
         self.mutate(lambda r: r["baseline"].update(pytest_exit=0), "Inconsistent pytest exit")

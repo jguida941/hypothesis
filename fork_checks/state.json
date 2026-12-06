@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 6,
+  "revision": 7,
   "branch": "integration/ghostwriter-correctness",
   "baseline_ref": "refs/remotes/origin/master",
-  "selected_issue": 14,
-  "next_action": "Review the corrected documentation and strict checks; record ORG-001 disposition in #14, then select #12.",
-  "next_issue": 12,
+  "selected_issue": 12,
+  "next_action": "Verify regression-preservation gate and paired comparison at the new head; inspect failure causes, then qualify the native Ghostwriter and broader regression suites. Preserve issue-owned acceptance and immutable evidence.",
+  "next_issue": 13,
   "comparison_run": "47591005686"
 }

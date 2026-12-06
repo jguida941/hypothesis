@@ -131,15 +131,8 @@ def load_registry():
     return registry
 
 
-def current():
-    state = load(FORK / "state.json")
-    require(state["schema"] == 1 and type(state["revision"]) is int, "Invalid state")
-    require(type(state["selected_issue"]) is int and state["selected_issue"] > 0
-            and type(state["next_issue"]) is int and state["next_issue"] > 0
-            and isinstance(state["next_action"], str) and state["next_action"].strip(),
-            "Invalid work selection")
-    registry = load_registry()
-    run = number(state["comparison_run"])
+def load_run(run, registry):
+    run = number(run)
     folder = RECORDS / run
     manifest = load(folder / "run.json")
     require(manifest["run"] == run, "Run directory mismatch")
@@ -148,14 +141,59 @@ def current():
         require(re.fullmatch(r"3\.\d+", entry["version"]) and
                 entry["file"] == f"python-{entry['version']}.json", "Invalid report path")
         reports.append((folder / entry["file"]).read_bytes())
-    # Resolve exact Git objects, not current working tree source.
     for side in ("baseline", "candidate"):
         revision = sha(manifest[side], 40)
         require(git("rev-parse", "--verify", revision + "^{commit}").decode().strip()
                 == revision, "Revision unavailable")
     suite = git("show", manifest["candidate"] + ":fork_checks/test_correctness.py")
     expected = validate_run(manifest, reports, registry, suite)
+    return manifest, reports, suite, expected
+
+
+def current():
+    state = load(FORK / "state.json")
+    require(state["schema"] == 1 and type(state["revision"]) is int, "Invalid state")
+    require(type(state["selected_issue"]) is int and state["selected_issue"] > 0
+            and type(state["next_issue"]) is int and state["next_issue"] > 0
+            and isinstance(state["next_action"], str) and state["next_action"].strip(),
+            "Invalid work selection")
+    registry = load_registry()
+    manifest, reports, _, expected = load_run(state["comparison_run"], registry)
     return state, registry, manifest, [json.loads(raw) for raw in reports], expected
+
+
+def observed_passes(manifest, reports):
+    """Preserve witnessed candidate passes, not acceptance dispositions."""
+    return {
+        (entry["version"], name)
+        for entry, raw in zip(manifest["reports"], reports)
+        for name, result in json.loads(raw)["candidate"]["tests"].items()
+        if result["status"] == "PASS"
+    }
+
+
+def retained_passes(registry):
+    """Use every validated retained comparison, not a movable selected view."""
+    selected = number(load(FORK / "state.json")["comparison_run"])
+    runs = sorted(folder.name for folder in RECORDS.iterdir() if folder.is_dir())
+    require(selected in runs, "Selected comparison record missing")
+    passes = set()
+    for run in runs:
+        manifest, reports, _, _ = load_run(run, registry)
+        passes.update(observed_passes(manifest, reports))
+    return passes
+
+
+def preservation_problems(reports, expected, required_passes):
+    problems = []
+    for version, name in sorted(required_passes):
+        if name not in expected:
+            problems.append(f"{name} ({version}): previously passing case missing")
+        else:
+            status = reports[version]["candidate"]["tests"][name]["status"]
+            if status != "PASS":
+                problems.append(f"{name} ({version}): previously passing fork check is {status}")
+    return problems
 
 
 def render_comparison(data):
@@ -202,7 +240,8 @@ def render_comparison(data):
     return "\n".join(lines)
 
 
-def render_table(registry, baseline, candidate, suite_sha, reports, expected, run, attempt=None):
+def render_table(registry, baseline, candidate, suite_sha, reports, expected, run, attempt=None,
+                 required_passes=()):
     lines = [
         "# Upstream and fork comparison", "",
         f"Run: [{run}]({REPO}/actions/runs/{run})",
@@ -214,7 +253,7 @@ def render_table(registry, baseline, candidate, suite_sha, reports, expected, ru
     for version in VERSIONS:
         lines.append(f"Python {version}: `{reports[version]['python']}`")
     lines.extend(["", "Observed outcomes, not accepted repairs.", ""])
-    problems = []
+    problems = preservation_problems(reports, expected, required_passes)
     for role, heading in (("defect", "Defect checks"), ("control", "Compatibility controls")):
         lines += [
             f"## {heading}", "",
@@ -256,14 +295,15 @@ def render_table(registry, baseline, candidate, suite_sha, reports, expected, ru
         lines.append("")
     lines += [
         "FAIL/PASS is a candidate improvement; inspect the precise upstream failure.",
-        "FAIL/FAIL remains unresolved. SKIP/SKIP is expected only outside a case's version scope.",
+        "FAIL/FAIL remains unresolved unless a previous fork PASS must be preserved.",
+        "SKIP/SKIP is expected only outside a case's version scope.",
         "Original reports, build and pytest logs, JUnit, and the owning issue retain their authority.",
         "",
     ]
     if problems:
         lines.extend(["## Comparison check failed", "", *[f"- {p}" for p in problems], ""])
     else:
-        lines.extend(["No control failures, unexpected skips or PASS/FAIL regressions observed.", ""])
+        lines.extend(["No control failures, unexpected skips or detected regressions.", ""])
     return "\n".join(lines), not problems
 
 
@@ -283,8 +323,9 @@ def ci_summary(args):
         reports[version] = validate_report(Path(path).read_bytes(), version, baseline,
                                            candidate, suite_sha, expected)
     require(set(reports) == set(VERSIONS), "Incomplete report matrix")
+    required_passes = retained_passes(registry)
     table, passed = render_table(registry, baseline, candidate, suite_sha, reports, expected,
-                                 number(args.run), number(args.attempt))
+                                 number(args.run), number(args.attempt), required_passes)
     print(table)
     return 0 if passed else 1
 
@@ -418,6 +459,7 @@ def main():
     elif args.command == "check":
         check_projections(files)
         check_current_cases(data[1], (FORK / "test_correctness.py").read_bytes())
+        retained_passes(data[1])
         for name in DOCS:
             prose = (ROOT / name).read_text(encoding="utf-8")
             require("\u2014" not in prose, f"Em dash in maintained prose: {name}")

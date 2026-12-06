@@ -32,6 +32,7 @@ jobs:
           baseline=$(git rev-parse refs/remotes/origin/master)
           candidate=$(git rev-parse HEAD)
           test "$candidate" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$baseline" "$candidate"
           printf 'baseline=%s\ncandidate=%s\n' "$baseline" "$candidate" >> "$GITHUB_OUTPUT"
 
   compare:
