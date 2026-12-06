@@ -1063,6 +1063,62 @@ def test_join_generics(origin_type_data, annotations, expected):
     assert ghostwriter._join_generics(origin_type_data, annotations) == expected
 
 
+class FixedHash(type):
+    # A set of classes with small, distinct hashes iterates in hash order,
+    # so a test using these knows the order of such a set in advance.
+    def __hash__(cls):
+        return cls.fixed_hash
+
+
+class HashesToOne(metaclass=FixedHash):
+    fixed_hash = 1
+
+
+class HashesToTwo(metaclass=FixedHash):
+    fixed_hash = 2
+
+
+def takes_hashes_to_one(value: HashesToOne):
+    return value
+
+
+def takes_hashes_to_two(value: HashesToTwo):
+    return value
+
+
+def also_takes_hashes_to_one(value: HashesToOne):
+    return value
+
+
+def annotation_of_value(source_code):
+    # @given hides the arguments it supplies, so look at the function it wraps.
+    test = get_test_function(source_code).hypothesis.inner_test
+    return inspect.signature(test).parameters["value"].annotation
+
+
+@pytest.mark.parametrize("writer", [ghostwriter.equivalent, ghostwriter.roundtrip])
+@pytest.mark.parametrize(
+    "funcs, expected",
+    [
+        ((takes_hashes_to_one, takes_hashes_to_two), (HashesToOne, HashesToTwo)),
+        ((takes_hashes_to_two, takes_hashes_to_one), (HashesToTwo, HashesToOne)),
+    ],
+)
+def test_annotations_of_a_shared_argument_follow_function_order(
+    writer, funcs, expected
+):
+    # Collected in a set, these annotations would be written with HashesToOne
+    # first in both cases.  For ordinary classes the order of such a set, and
+    # so the generated source code, varies from one run to the next.
+    assert get_args(annotation_of_value(writer(*funcs))) == expected
+
+
+@pytest.mark.parametrize("writer", [ghostwriter.equivalent, ghostwriter.roundtrip])
+def test_annotation_shared_by_every_function_is_written_once(writer):
+    source_code = writer(takes_hashes_to_one, also_takes_hashes_to_one)
+    assert annotation_of_value(source_code) is HashesToOne
+
+
 @pytest.mark.parametrize(
     "docstring, expected",
     [
