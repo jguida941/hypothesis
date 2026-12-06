@@ -8,4 +8,7 @@ It also makes the type annotation which the Ghostwriter writes for an argument
 shared by several functions list their annotations in the order of those
 functions.  Previously, the order could change from one run to the next.
 
+It also stops the Ghostwriter from modifying a strategy registered for a type
+when that strategy was made by a function which is itself named ``from_type``.
+
 Thanks to Justin Guida for this fix!
