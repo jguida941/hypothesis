@@ -1,4 +1,4 @@
-name: COMPARE-001 qualification
+name: QUAL-001 paired native and generation qualification
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -6,105 +6,170 @@ on:
       - '.github/workflows/fork-native-qualification.yml'
 permissions:
   contents: read
-  actions: read
 jobs:
-  receipt:
+  paired:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+    env:
+      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
+      CANDIDATE: b1f4e66fa88c768222fa0e11f75497e30fed4d52
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PYTHONWARNDEFAULTENCODING: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 5441eb52dc270932c89ab2183c6428a6f4b11275
+          ref: b1f4e66fa88c768222fa0e11f75497e30fed4d52
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 47595499355
-          name: fork-comparison-1-python-3.12
-          path: ${{ runner.temp }}/comparison-312
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 47595499355
-          name: fork-comparison-1-python-3.14
-          path: ${{ runner.temp }}/comparison-314
-      - name: Receive original comparison through the fork's existing command
+          python-version: '${{ matrix.python }}'
+      - name: Build matched isolated distributions
+        shell: bash
         run: |
           set -euo pipefail
-          printf '%s  %s\n' f7983a568ad69c6a87b9dd21c9ed7dfef4e5d6cff9f46dc73da602c8e03783e6 "$RUNNER_TEMP/comparison-312/comparison.json" 61b772f7678c13a4877466aae1140e0650fbf278a68cc71b4df13d1cd54317a5 "$RUNNER_TEMP/comparison-314/comparison.json" | sha256sum -c -
-          python3 -B fork_checks/project.py record --run 47595499355 \
-            --baseline 4667e406e2370db04d307f569294e02ed985a59b \
-            --candidate 496cedfcc4ae8c8a3ca435e688aac6de83ff93c2 \
-            --report 3.12 145911451664 15963749198 "$RUNNER_TEMP/comparison-312/comparison.json" \
-            --report 3.14 145911451693 15964602434 "$RUNNER_TEMP/comparison-314/comparison.json"
-          python3 -B - <<'PY'
+          root="$RUNNER_TEMP/qualification"
+          out="$RUNNER_TEMP/evidence"
+          mkdir -p "$root" "$out"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          git worktree add --detach "$root/baseline" "$BASELINE"
+          git worktree add --detach "$root/candidate" "$CANDIDATE"
+          python -m venv "$root/common"
+          common="$root/common/bin/python"
+          numpy=$(grep '^numpy==' requirements/coverage.txt)
+          if [ "$(python -c 'import sys; print(sys.version_info[:2] == (3, 11))')" = True ]; then
+            numpy=numpy==2.4.6
+          fi
+          "$common" -m pip install -r requirements/test.txt "$(grep '^black==' requirements/coverage.txt)" "$(grep '^click==' requirements/coverage.txt)" "$numpy" attrs rich maturin 2>&1 | tee "$out/common-install.log"
+          "$common" -m pip freeze > "$out/common-dependencies.txt"
+          python --version | tee "$out/interpreter.txt"
+          uname -a > "$out/runner.txt"
+          for side in baseline candidate; do
+            git -C "$root/$side" rev-parse HEAD > "$out/$side-revision.txt"
+            python -m venv "$root/$side-env"
+            venv="$root/$side-env"
+            p="$venv/bin/python"
+            "$p" -m pip install -r "$out/common-dependencies.txt" > "$out/$side-install.log" 2>&1
+            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$p" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$out/$side-build.log"
+            "$p" -m pip freeze > "$out/$side-freeze.txt"
+            "$p" -c 'import sys,hypothesis; print(sys.version); print(hypothesis.__version__); print(hypothesis.__file__)' > "$out/$side-runtime.txt"
+          done
+          diff -u <(grep -vi '^hypothesis' "$out/baseline-freeze.txt") <(grep -vi '^hypothesis' "$out/candidate-freeze.txt")
+      - name: Paired generation measurements
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/qualification"
+          out="$RUNNER_TEMP/evidence"
+          cat > "$out/benchmark.py" <<'PY'
           import json
-          from pathlib import Path
-          path = Path("fork_checks/state.json")
-          state = json.loads(path.read_text())
-          assert state["revision"] == 8 and state["selected_issue"] == 12
-          state["revision"] += 1
-          state["comparison_run"] = "47595499355"
-          state["next_action"] = "Review and receive native Ghostwriter and targeted regression qualification; complete broader acceptance before closing #12 or individual defects."
-          path.write_text(json.dumps(state, indent=2) + "\n")
+          import statistics
+          import time
+          from typing import Literal
+          from hypothesis.extra import ghostwriter
+
+          def increment(x: int) -> int:
+              return x + 1
+
+          def increment_again(x: int) -> int:
+              return 1 + x
+
+          def sort_values(xs: list[int]) -> list[int]:
+              return sorted(xs)
+
+          def encode(s: str) -> bytes:
+              return s.encode()
+
+          def decode(b: bytes) -> str:
+              return b.decode()
+
+          def modes(mode: Literal["text", "binary", "lists()"]):
+              return mode
+
+          def callback_target(callback=lambda text=1: text):
+              return callback()
+
+          cases = {
+              "known_fuzz": lambda: ghostwriter.fuzz(increment),
+              "equivalence": lambda: ghostwriter.equivalent(increment, increment_again),
+              "idempotence": lambda: ghostwriter.idempotent(sort_values),
+              "roundtrip": lambda: ghostwriter.roundtrip(encode, decode),
+              "literal": lambda: ghostwriter.fuzz(modes),
+              "callback_binding": lambda: ghostwriter.fuzz(callback_target),
+          }
+          results = {}
+          for name, generate in cases.items():
+              compile(generate(), "<generated>", "exec")
+              for _ in range(5):
+                  generate()
+              samples = []
+              for _ in range(7):
+                  start = time.perf_counter()
+                  for _ in range(20):
+                      generate()
+                  samples.append((time.perf_counter() - start) / 20)
+              results[name] = {"seconds_per_generation": samples,
+                               "median_seconds": statistics.median(samples)}
+          print(json.dumps(results, indent=2))
           PY
-          python3 -B fork_checks/project.py render
-          python3 -B -m unittest discover -s fork_checks -p test_project.py -v
-          python3 -B fork_checks/project.py check
-          python3 -B fork_checks/project.py table
-          git diff --stat
-          git status --short
-      - uses: actions/upload-artifact@v4
-        with:
-          name: validated-comparison-receipt-candidate
-          path: |
-            fork_checks/records/comparisons/47595499355/
-            fork_checks/state.json
-            CORRECTNESS_LOG.md
-          if-no-files-found: error
-  native:
-    if: github.repository == 'jguida941/hypothesis'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.14']
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 496cedfcc4ae8c8a3ca435e688aac6de83ff93c2
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - name: Install native test environment
+          for side in baseline candidate; do
+            "$root/$side-env/bin/python" "$out/benchmark.py" > "$out/$side-generation.json"
+          done
+          python - "$out" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          a = json.loads((root / "baseline-generation.json").read_text(encoding="utf-8"))
+          b = json.loads((root / "candidate-generation.json").read_text(encoding="utf-8"))
+          print("| Case | Baseline ms | Fork ms | Fork/baseline |")
+          print("| --- | ---: | ---: | ---: |")
+          for key in a:
+              x, y = a[key]["median_seconds"], b[key]["median_seconds"]
+              print(f"| {key} | {x*1000:.3f} | {y*1000:.3f} | {y/x:.3f} |")
+          PY
+      - name: Run identical baseline-native test inventory against each distribution
+        shell: bash
+        run: |
+          set -u -o pipefail
+          root="$RUNNER_TEMP/qualification"
+          out="$RUNNER_TEMP/evidence"
+          cd "$root/baseline/hypothesis"
+          result=0
+          for side in baseline candidate; do
+            /usr/bin/time -f '%e' -o "$out/$side-common-native-seconds.txt" \
+              "$root/$side-env/bin/python" -bb -X dev -m pytest -n 2 \
+              tests/ghostwriter/ tests/cover/test_functions.py tests/cover/test_reflection.py \
+              tests/cover/test_lambda_formatting.py tests/cover/test_lambda_inlining.py \
+              tests/cover/test_filtered_strategy.py tests/cover/test_custom_reprs.py \
+              --junitxml="$out/$side-common-native.xml" 2>&1 | tee "$out/$side-common-native.log"
+            status=$?
+            printf '%s\n' "$status" > "$out/$side-common-native-exit.txt"
+            if [ "$status" != 0 ]; then result=1; fi
+          done
+          exit "$result"
+      - name: Run the fork's own native regression inventory
+        if: success() || failure()
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/native"
-          git rev-parse HEAD | tee "$RUNNER_TEMP/native/revision.txt"
-          python -m pip install -r requirements/test.txt
-          python -m pip install "$(grep '^black==' requirements/coverage.txt)" "$(grep '^numpy==' requirements/coverage.txt)" attrs './hypothesis[cli,zoneinfo]'
-          python -m pip freeze > "$RUNNER_TEMP/native/freeze.txt"
-          python -c 'import hypothesis, sys; print(sys.version); print(hypothesis.__version__); print(hypothesis.__file__)' | tee "$RUNNER_TEMP/native/runtime.txt"
-      - name: Native Ghostwriter and related regression tests
-        working-directory: hypothesis
-        run: |
-          set -euo pipefail
-          python -bb -X dev -m pytest -n 2 \
-            tests/ghostwriter/ \
-            tests/cover/test_functions.py tests/cover/test_reflection.py \
+          root="$RUNNER_TEMP/qualification"
+          out="$RUNNER_TEMP/evidence"
+          test -x "$root/candidate-env/bin/python"
+          cd "$root/candidate/hypothesis"
+          /usr/bin/time -f '%e' -o "$out/candidate-native-seconds.txt" \
+            "$root/candidate-env/bin/python" -bb -X dev -m pytest -n 2 \
+            tests/ghostwriter/ tests/cover/test_functions.py tests/cover/test_reflection.py \
             tests/cover/test_lambda_formatting.py tests/cover/test_lambda_inlining.py \
             tests/cover/test_filtered_strategy.py tests/cover/test_custom_reprs.py \
-            --junitxml="$RUNNER_TEMP/native/native.xml" 2>&1 | tee "$RUNNER_TEMP/native/native.log"
+            --junitxml="$out/candidate-native.xml" 2>&1 | tee "$out/candidate-native.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-python-${{ matrix.python }}
-          path: ${{ runner.temp }}/native/
+          name: qual-001-${{ matrix.python }}
+          path: '${{ runner.temp }}/evidence/'
           if-no-files-found: error
+          retention-days: 90
