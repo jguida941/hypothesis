@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 32,
+  "revision": 33,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Complete #17 controlled paired generation measurements on frozen upstream 4667e406 and product f43fb15a. Counterbalance isolated-process execution order; separate cold initialization and warmed generation, preserve raw per-case results and profile formatting, representation, import/binding resolution and AST work. Review the smallest responsible correction boundaries using the retained reconstruction observations before any production change. Keep #24/#26/#34/#35 distinct, preserve all prior cases, separate Python 3.15 Base64 coverage and #15 branch hold; #13 and #11 remain open.",
+  "next_action": "Compare bounded reconstruction designs for #24/#35 before production changes: preserve known finite values and callable origins before branch deduplication, comparing localized expression/import construction with explicit reference binding allocation. Use #34 cutoff and genuine Ellipsis, #26 external/local enum, same-object and reversed distinct-callable cases, qualified owners and #19 name shadowing as discriminators; inspect ordered domains and identity and execute generated tests. Retain all 79 comparison cases and explicit unsupported scaffolding. Controlled #17 baseline 47673067894 and context probe 47673995067 retained on qualification branch; establish matched importable-target timing and same-run A/A repeatability before an acceptance budget. Keep upstream 4667e406/product f43fb15a frozen pending design selection, separate Python 3.15 Base64 coverage, #15 branch hold and open #13/#17/#11.",
   "next_issue": 11,
   "comparison_run": "47668922564"
 }
