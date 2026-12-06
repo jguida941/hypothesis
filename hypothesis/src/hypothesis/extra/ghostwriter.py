@@ -568,8 +568,9 @@ def _get_strategies(
 
         for k, v in strat.kwargs.items():
             if k in hints and _valid_syntax_repr(v)[1] == "nothing()":
-                # e.g. from_type(Hashable) is OK but the unwrapped repr is not
-                v = LazyStrategy(st.from_type, (hints[k],), {})
+                # e.g. from_type(Hashable) is OK but the unwrapped repr is not.
+                # We don't exploit typevars, so they're just clutter here.
+                v = LazyStrategy(st.from_type, (_strip_typevars(hints[k]),), {})
             if k in given_strategies:
                 given_strategies[k] |= v
             else:
@@ -823,15 +824,6 @@ def _strategy_repr(strategy, prefix):
         return set(), f"{prefix}text()"
     if strategy == st.from_type(type):
         return set(), f"{prefix}from_type(type)"
-    # Remove any typevars; we don't exploit them so they're just clutter here
-    if (
-        isinstance(strategy, LazyStrategy)
-        and strategy.function.__name__ == st.from_type.__name__
-        and strategy._LazyStrategy__representation is None
-    ):
-        strategy._LazyStrategy__args = tuple(
-            _strip_typevars(a) for a in strategy._LazyStrategy__args
-        )
     # Return a syntactically-valid strategy repr, including fixing some
     # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
     # String-replace to hide the special case in from_type() for Decimal('snan')

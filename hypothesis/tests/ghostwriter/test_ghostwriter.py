@@ -23,12 +23,12 @@ import sys
 import time
 import unittest
 import unittest.mock
-from collections.abc import KeysView, Sequence, Sized, ValuesView
+from collections.abc import Generator, KeysView, Sequence, Sized, ValuesView
 from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
 from types import FunctionType, ModuleType
-from typing import Any, ForwardRef, Literal, TypeVar, get_args
+from typing import Any, ForwardRef, Generic, Literal, TypeVar, get_args
 
 import attr
 import click
@@ -42,6 +42,9 @@ from hypothesis.extra import cli, ghostwriter
 from hypothesis.strategies import builds, from_type, just, lists, text
 from hypothesis.strategies._internal.core import from_regex
 from hypothesis.strategies._internal.lazy import LazyStrategy
+
+from tests.common.debug import check_can_generate_examples
+from tests.common.utils import temp_registered
 
 varied_excepts = pytest.mark.parametrize("ex", [(), ValueError, (TypeError, re.error)])
 
@@ -1061,6 +1064,50 @@ def test_parameter_to_annotation(parameter, type_name):
 )
 def test_join_generics(origin_type_data, annotations, expected):
     assert ghostwriter._join_generics(origin_type_data, annotations) == expected
+
+
+class Parametrised(Generic[T]):
+    pass
+
+
+def takes_generator(value: Generator[T, T, T]):
+    pass
+
+
+def takes_int(value: int):
+    pass
+
+
+def test_registered_strategy_is_unchanged_by_ghostwriting():
+    arguments = []
+
+    # A strategy function of the user's own which shares its name with st.from_type
+    @st.composite
+    def from_type(draw, kind):
+        arguments.append(kind)
+        return draw(just(kind))
+
+    class Owner:
+        pass
+
+    def takes_owner(value: Owner):
+        pass
+
+    read, unread = from_type(Parametrised[T]), from_type(Parametrised[T])
+    with temp_registered(Owner, read):
+        ghostwriter.fuzz(takes_owner)
+    assert repr(read) == repr(unread)
+    for derived in (read.map(lambda value: value), read.filter(lambda value: True)):
+        check_can_generate_examples(derived)
+    assert set(arguments) == {Parametrised[T]}
+
+
+def test_from_type_fallback_is_written_without_type_variables():
+    assert "value=st.from_type(Generator))" in ghostwriter.fuzz(takes_generator)
+    assert (
+        "value=st.one_of(st.from_type(Generator), st.integers()))"
+        in ghostwriter.equivalent(takes_generator, takes_int)
+    )
 
 
 @pytest.mark.parametrize(
