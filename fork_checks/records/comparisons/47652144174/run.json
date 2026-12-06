@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "run": "47652144174",
+  "baseline": "4667e406e2370db04d307f569294e02ed985a59b",
+  "candidate": "bcb566bb678fa28d6a51eaf77fd741dcccfd8b3d",
+  "suite_sha256": "c6de162d7c6dc0695468994342b917321a7a0ef9d7b0922acf02c2f9149c2b13",
+  "reports": [
+    {
+      "version": "3.12",
+      "job": "146090470404",
+      "artifact": "15988857654",
+      "file": "python-3.12.json",
+      "sha256": "9506445d5bc1175a58da8751157c33858a251d8ccac1a5847c84bb55e14b4372"
+    },
+    {
+      "version": "3.14",
+      "job": "146090470426",
+      "artifact": "15988753257",
+      "file": "python-3.14.json",
+      "sha256": "049a394bd80f31e592fa0c0b1bc7a4a880cdb21932ed51663f65eb43ead2daf5"
+    }
+  ]
+}
