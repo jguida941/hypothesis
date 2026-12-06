@@ -24,7 +24,7 @@ import sys
 import time
 import unittest
 import unittest.mock
-from collections.abc import KeysView, Sequence, Sized, ValuesView
+from collections.abc import Generator, Hashable, KeysView, Sequence, Sized, ValuesView
 from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
@@ -1173,6 +1173,43 @@ class ForwardRefA:
 
 
 T = TypeVar("T")
+
+
+def takes_object(x: object) -> None:
+    pass
+
+
+def takes_hashable(x: Hashable) -> None:
+    pass
+
+
+def takes_generator_of_type_variables(x: Generator[T, T, T]) -> None:
+    pass
+
+
+def takes_type_variable(x: T) -> T:
+    return x
+
+
+@pytest.mark.parametrize(
+    "func, strategy",
+    [
+        (takes_object, "st.from_type(object)"),
+        (takes_hashable, "st.from_type(Hashable)"),
+        # type variables are not exploited, so they are left out
+        (takes_generator_of_type_variables, "st.from_type(Generator)"),
+    ],
+)
+def test_annotation_whose_strategy_cannot_be_written_uses_from_type(func, strategy):
+    # The strategy these annotations resolve to has parts which cannot be
+    # written from the objects they hold; from_type() means the same thing.
+    source = ghostwriter.fuzz(func)
+    assert f"@given(x={strategy})" in source
+    get_test_function(source)
+
+
+def test_type_variable_parameter_generates_an_importable_test():
+    get_test_function(ghostwriter.fuzz(takes_type_variable))
 
 
 @pytest.mark.parametrize(

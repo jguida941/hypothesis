@@ -573,9 +573,10 @@ def _get_strategies(
             raise NotImplementedError("Expected to pass everything as kwargs")
 
         for k, v in strat.kwargs.items():
-            if k in hints and _valid_syntax_repr(v)[1] == "nothing()":
-                # e.g. from_type(Hashable) is OK but the unwrapped repr is not
-                v = LazyStrategy(st.from_type, (hints[k],), {})
+            if k in hints and not _completely_written(v):
+                # e.g. from_type(Hashable) is OK but the unwrapped repr is not.
+                # Type variables are not exploited, so they are only clutter here.
+                v = LazyStrategy(st.from_type, (_strip_typevars(hints[k]),), {})
             if k in given_strategies:
                 given_strategies[k] |= v
             else:
@@ -963,12 +964,13 @@ def _structure(strategy):
         return imports, repr(strategy), leaves
 
 
-def _valid_syntax_repr(strategy, *, qualified=False, references=None):
+def _valid_syntax_repr(strategy, *, qualified=False, references=None, unwritten=None):
     prefix = "st." if qualified else ""
     shared = references is not None
     references = references if shared else {}
+    unwritten = [] if unwritten is None else unwritten
     try:
-        imports, source = _strategy_repr(strategy, prefix, references)
+        imports, source = _strategy_repr(strategy, prefix, references, unwritten)
     except (SyntaxError, RecursionError, InvalidArgument):
         return set(), f"{prefix}nothing()"
     # A caller which merges several expressions spells their references together.
@@ -977,11 +979,22 @@ def _valid_syntax_repr(strategy, *, qualified=False, references=None):
     return _spell(references, imports, source, prefix)
 
 
+def _completely_written(strategy):
+    """Whether every part of the strategy is written from the object it holds.
+
+    A part shown only by its display representation may not be bound, or may be
+    bound to something else, in the generated test.
+    """
+    unwritten: list = []
+    source = _valid_syntax_repr(strategy, unwritten=unwritten)[1]
+    return source != "nothing()" and not unwritten
+
+
 def _imports_for_strategy(strategy):
     return _valid_syntax_repr(strategy)[0]
 
 
-def _strategy_repr(strategy, prefix, references):
+def _strategy_repr(strategy, prefix, references, unwritten):
     # Some callers already supply source, such as the shared operands variable.
     if isinstance(strategy, str):
         return set(), _st_strategy_names(strategy) if prefix else strategy
@@ -1001,7 +1014,9 @@ def _strategy_repr(strategy, prefix, references):
                 continue
             # Qualify each branch before comparing its source. Two callbacks
             # with identical spelling can refer to different objects.
-            branch_imports, source = _strategy_repr(branch, prefix, references)
+            branch_imports, source = _strategy_repr(
+                branch, prefix, references, unwritten
+            )
             sources.setdefault(source, branch_imports)
         imports = set().union(*sources.values())
         if len(sources) > 1:
@@ -1012,15 +1027,6 @@ def _strategy_repr(strategy, prefix, references):
         return set(), f"{prefix}text()"
     if strategy == st.from_type(type):
         return set(), f"{prefix}from_type(type)"
-    # Remove any typevars; we don't exploit them so they're just clutter here
-    if (
-        isinstance(strategy, LazyStrategy)
-        and strategy.function.__name__ == st.from_type.__name__
-        and strategy._LazyStrategy__representation is None
-    ):
-        strategy._LazyStrategy__args = tuple(
-            _strip_typevars(a) for a in strategy._LazyStrategy__args
-        )
     # Return a syntactically-valid strategy repr, including fixing some
     # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
     # String-replace to hide the special case in from_type() for Decimal('snan')
@@ -1031,13 +1037,15 @@ def _strategy_repr(strategy, prefix, references):
     checked = {}
     for name, value in leaves.items():
         if isinstance(value, st.SearchStrategy):
-            more, checked[name] = _strategy_repr(value, prefix, references)
+            more, checked[name] = _strategy_repr(value, prefix, references, unwritten)
             imports |= more
         elif (found := _value_source(value, references)) is not None:
             checked[name] = found
         elif (found := _lambda_source(value, references)) is not None:
             r = r.replace(name, found)
         else:
+            if value is not _can_hash:  # removed by name below, never written
+                unwritten.append(value)
             display = get_pretty_function_description if finite else nicerepr
             r = r.replace(name, display(value))
     if "<unknown>" in r or ".filter(_can_hash)" in r:
