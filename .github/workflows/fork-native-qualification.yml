@@ -1,4 +1,4 @@
-name: Preserve qualification evidence archives
+name: Observe Python 3.15 Base64 default semantics
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -7,75 +7,82 @@ on:
 permissions:
   contents: read
 jobs:
-  archive:
-    if: github.repository == 'jguida941/hypothesis' && github.ref == 'refs/heads/work/compare-001-native-qualification'
+  observe:
+    if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: write
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '${{ github.sha }}'
-          persist-credentials: true
-      - name: Retain exact producer ZIP bytes
-        env:
-          GH_TOKEN: '${{ github.token }}'
+          ref: 7658c5372966587007b499f620eadf38d7243c46
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.15.2'
+      - name: Compare captured default literals with their actual runtime defaults
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          branch=work/compare-001-native-qualification
-          test "$GITHUB_REF" = "refs/heads/$branch"
-          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
-          root=fork_checks/records/native-archives
-          mkdir -p "$root"
-          printf '*.zip binary\n' > "$root/.gitattributes"
-          : > "$root/artifacts.txt"
-          while read -r run id digest bytes name; do
-            target="$root/$run/$id.zip"
-            mkdir -p "$(dirname "$target")"
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$target"
-            printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
-            test "$(wc -c < "$target")" -eq "$bytes"
-            python3 -m zipfile -t "$target"
-            printf '%s %s %s %s %s\n' "$run" "$id" "$digest" "$bytes" "$name" >> "$root/artifacts.txt"
-            test "$(git check-attr text -- "$target")" = "$target: text: unset"
-          done <<'ARTIFACTS'
-          47595499355 15964602434 77c20f56ef5db947593f8d0fcbbb922787a933eae3dbeb78f0782bc8e06953e7 34671 fork-comparison-1-python-3.14
-          47595499355 15963749198 26f515ae551e7161a43aa58130aa765d6c1e088b1c174c1514af45769a5a65cf 33386 fork-comparison-1-python-3.12
-          47597852046 15966116108 dbefdcfbb465d003a305c8830f341f61536f62cef16a46e7cad6476b1b72ca7a 10274 native-python-3.14
-          47597852046 15966080403 98df6a229c37f6da1bd02deb48dc4e9e8903650809a43019f195e5d6d98b1ed2 5528 validated-comparison-receipt-candidate
-          47597852046 15965856491 6de5fceea8258f73b79fc9c32a58f5daecc2fbdbbe3760ba8c576bbe7954997a 10211 native-python-3.12
-          47599218963 15966460964 0454136116947636df6c0cfcc33667aa4b780667fe68750e2e40f292390a6e96 34667 fork-comparison-1-python-3.14
-          47599218963 15965594671 d94390a9c0e00ec6262e83e1c0d3f0b4a24243023ebf5c44e47fc4799d6947a4 33395 fork-comparison-1-python-3.12
-          47599723027 15966945287 9fd6ee14082e94151368b38121a0c767baecb70efda47932daa7b2909146e02c 33190 qual-001-3.14
-          47599723027 15966780651 e63d8a39c7d0b9b7d2f259d43fe197c59047ed79101b0b3fa55442e91c4a160e 33236 qual-001-3.13
-          47599723027 15966700396 e01f9714f4eb51717f823ced6dcfec30335a6b38d0898129f2e822676740b733 35476 qual-001-3.15
-          47599723027 15966456295 a8e586c284d620efc818e30e3cb9f4acd882836089a64aee92767d7fd5393c26 33120 qual-001-3.12
-          47599723027 15966024748 3e04760b08aa29ba02acd268a95e294bdbb6847e1cca451cfefbfd930597f665 33847 qual-001-3.11
-          47599861931 15967245085 a68d260a3a84b93f56d989ec7d7f618c10574bf7a171e27533d586891dbfda06 36378 qual-001-3.13
-          47599861931 15966990793 22147c033673513e4a038a468d1c1da382c1c8b7558fef1cb164308411525363 36378 qual-001-3.14
-          47599861931 15966985792 abe8c80a2b3f940a8cf80f6dbc21e41cf15b8a7024436843e4b43be9b07e9fd7 37172 qual-001-3.12
-          47599861931 15966531303 6abd26bd08ece950732b3bfc3956ae62e23dfcd674f2678aa7fbe3511aadc0c3 30468 qual-001-3.15
-          47599861931 15965903902 19f813f261ec5ef2979c720c0f01c3d19544c85624b01f0301c0d354979d3ae4 37679 qual-001-3.11
-          47600297685 15967141355 ac90eb198c16c0e6bad1c103fbd7ef2cfd23b111e5faba2c54c7a3de89c42a89 42190 qual-001-3.15
-          ARTIFACTS
-          git add -- "$root"
-          while read -r run id digest bytes name; do
-            target="$root/$run/$id.zip"
-            test "$(git cat-file -s ":$target")" -eq "$bytes"
-            actual="$(git show ":$target" | sha256sum | cut -d' ' -f1)"
-            test "$actual" = "$digest"
-            printf 'Staged archive %s %s verified\n' "$id" "$actual"
-          done < "$root/artifacts.txt"
-          git diff --cached --stat
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain original comparison and native qualification artifacts (#13)'
-          while read -r run id digest bytes name; do
-            target="$root/$run/$id.zip"
-            test "$(git cat-file -s "HEAD:$target")" -eq "$bytes"
-            test "$(git show "HEAD:$target" | sha256sum | cut -d' ' -f1)" = "$digest"
-          done < "$root/artifacts.txt"
-          git push origin "HEAD:refs/heads/$branch"
-          printf 'Archived commit: %s\n' "$(git rev-parse HEAD)"
+          mkdir -p "$RUNNER_TEMP/base64-observation"
+          python - "$RUNNER_TEMP/base64-observation/observation.json" <<'PY'
+          import ast
+          import base64
+          import hashlib
+          import inspect
+          import json
+          import pathlib
+          import sys
+          import zipfile
+
+          archive = pathlib.Path("fork_checks/records/native-archives/47600297685/15967141355.zip")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert digest == "ac90eb198c16c0e6bad1c103fbd7ef2cfd23b111e5faba2c54c7a3de89c42a89"
+          with zipfile.ZipFile(archive) as z:
+              before = z.read("baseline-base64-observation.txt")
+              after = z.read("candidate-base64-observation.txt")
+          assert before == after
+          marker = "# This test code was written by the "
+          source = marker + after.decode().split(marker)[1]
+          tree = ast.parse(source)
+          test = next(n for n in tree.body if isinstance(n, ast.FunctionDef))
+          given = next(n for n in test.decorator_list if isinstance(n, ast.Call))
+          emitted = {}
+          for kw in given.keywords:
+              if kw.arg in ("validate", "ignorechars"):
+                  assert isinstance(kw.value, ast.Call)
+                  assert isinstance(kw.value.func, ast.Attribute) and kw.value.func.attr == "just"
+                  emitted[kw.arg] = ast.literal_eval(kw.value.args[0])
+          assert set(emitted) == {"validate", "ignorechars"}
+          signature = inspect.signature(base64.b64decode)
+          defaults = {k: signature.parameters[k].default for k in emitted}
+          assert all(type(defaults[k]) is type(emitted[k]) and defaults[k] == emitted[k] for k in emitted)
+          assert all(defaults[k] is not emitted[k] for k in emitted)
+          def observe(value, kwargs):
+              try:
+                  result = base64.b64decode(value, **kwargs)
+                  return {"kind": "return", "value": repr(result)}
+              except Exception as e:
+                  return {"kind": "exception", "type": type(e).__name__, "message": str(e)}
+          rows = []
+          for sample in (b"YQ==", b"YQ==\n", b"YWI="):
+              omitted = observe(sample, {})
+              for key in emitted:
+                  real = observe(sample, {key: defaults[key]})
+                  reconstructed = observe(sample, {key: emitted[key]})
+                  rows.append({"sample": repr(sample), "argument": key, "omitted": omitted,
+                               "real_default": real, "generated_literal": reconstructed,
+                               "difference": real != reconstructed})
+          report = {"python": sys.version, "source_archive_sha256": digest,
+                    "generated_source_sha256": hashlib.sha256(source.encode()).hexdigest(),
+                    "signature": str(signature), "observations": rows}
+          rendered = json.dumps(report, indent=2) + "\n"
+          pathlib.Path(sys.argv[1]).write_bytes(rendered.encode("utf-8"))
+          print("OBSERVATION_JSON=" + json.dumps(report, separators=(",", ":")))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python315-base64-observation
+          path: '${{ runner.temp }}/base64-observation/'
+          if-no-files-found: error
+          retention-days: 90
