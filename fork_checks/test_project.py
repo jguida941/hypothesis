@@ -69,10 +69,16 @@ class ProjectionTests(unittest.TestCase):
 
     def test_unobserved_registered_check_is_visible(self):
         state, registry, manifest, reports, expected = self.data
-        registry = dict(registry, test_new_case={"issue": 14, "role": "defect"})
-        view = project.render_comparison((state, registry, manifest, reports, expected))
+        registry = dict(registry, test_new_case={"issue": 14, "role": "defect", "title": "New case"})
+        by_version = {e["version"]: r for e, r in zip(manifest["reports"], reports)}
+        view, passed = project.render_table(
+            registry, manifest["baseline"], manifest["candidate"], manifest["suite_sha256"],
+            by_version, expected, manifest["run"])
+        self.assertTrue(passed)
         self.assertIn("| `test_new_case` |", view)
-        self.assertIn("NOT OBSERVED / NOT OBSERVED", view)
+        self.assertIn("NOT OBSERVED", view)
+        self.assertNotIn("test_new_case", project.render_comparison(
+            (state, registry, manifest, reports, expected)))
 
     def test_stale_markdown_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

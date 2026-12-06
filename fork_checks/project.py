@@ -243,6 +243,17 @@ def render_table(registry, baseline, candidate, suite_sha, reports, expected, ru
                     problems.append(f"{name} ({version}): {' / '.join(pair)}")
             lines.append(f"| [{row['title']}]({url}) | " + " | ".join(cells) + " |")
         lines.append("")
+    unobserved = sorted(registry.keys() - expected)
+    if unobserved:
+        lines += ["## Registered cases outside the observed suite", "",
+                  "These cases have no outcome at the selected run's suite identity.", "",
+                  "| Check | Owner | Observation |", "| --- | --- | --- |"]
+        for name in unobserved:
+            row = registry[name]
+            issue = row["issue"]
+            url = f"{REPO}/issues/{issue}" if isinstance(issue, int) else issue
+            lines.append(f"| `{name}` | [issue]({url}) | NOT OBSERVED |")
+        lines.append("")
     lines += [
         "FAIL/PASS is a candidate improvement; inspect the precise upstream failure.",
         "FAIL/FAIL remains unresolved. SKIP/SKIP is expected only outside a case's version scope.",
@@ -375,8 +386,7 @@ def main():
             path.write_bytes(content.encode("utf-8"))
     elif args.command == "check":
         check_projections(files)
-        require(names((FORK / "test_correctness.py").read_bytes()) <= data[1].keys(),
-                "Unregistered current comparison cases")
+        check_current_cases(data[1], (FORK / "test_correctness.py").read_bytes())
         for name in DOCS:
             prose = (ROOT / name).read_text(encoding="utf-8")
             require("\u2014" not in prose, f"Em dash in maintained prose: {name}")
