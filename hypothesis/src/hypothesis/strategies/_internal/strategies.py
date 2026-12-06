@@ -54,8 +54,10 @@ from hypothesis.internal.conjecture.utils import (
 from hypothesis.internal.coverage import check_function
 from hypothesis.internal.escalation import is_hypothesis_file
 from hypothesis.internal.reflection import (
+    cached_repr,
     get_pretty_function_description,
     is_identity_function,
+    nicerepr,
 )
 from hypothesis.strategies._internal.utils import defines_strategy
 from hypothesis.utils.conventions import UniqueIdentifier, not_set
@@ -655,8 +657,6 @@ class SampledFromStrategy(SearchStrategy[Ex]):
         self.force_repr_braces = force_repr_braces
         self._transformations = transformations
 
-        self._cached_repr: str | None = None
-
     def map(self, pack: Callable[[Ex], T]) -> SearchStrategy[T]:
         s = type(self)(
             self.elements,
@@ -684,25 +684,23 @@ class SampledFromStrategy(SearchStrategy[Ex]):
             ),
         )
 
+    @cached_repr
     def __repr__(self):
-        if self._cached_repr is None:
-            rep = get_pretty_function_description
-            elements_s = (
-                ", ".join(rep(v) for v in self.elements[:512]) + ", ..."
-                if len(self.elements) > 512
-                else ", ".join(rep(v) for v in self.elements)
-            )
-            braces = self.force_repr_braces or ("(", ")")
-            instance_s = (
-                self.force_repr or f"sampled_from({braces[0]}{elements_s}{braces[1]})"
-            )
-            transforms_s = "".join(
-                f".{name}({get_pretty_function_description(f)})"
-                for name, f, _ in self._transformations
-            )
-            repr_s = instance_s + transforms_s
-            self._cached_repr = repr_s
-        return self._cached_repr
+        rep = get_pretty_function_description
+        elements_s = (
+            ", ".join(rep(v) for v in self.elements[:512]) + ", ..."
+            if len(self.elements) > 512
+            else ", ".join(rep(v) for v in self.elements)
+        )
+        braces = self.force_repr_braces or ("(", ")")
+        instance_s = (
+            self.force_repr or f"sampled_from({braces[0]}{elements_s}{braces[1]})"
+        )
+        transforms_s = "".join(
+            f".{name}({get_pretty_function_description(f)})"
+            for name, f, _ in self._transformations
+        )
+        return instance_s + transforms_s
 
     def calc_label(self) -> int:
         # strategy.label is effectively an under-approximation of structural
@@ -1022,7 +1020,7 @@ class OneOfStrategy(SearchStrategy[Ex]):
         return best
 
     def __repr__(self) -> str:
-        return "one_of({})".format(", ".join(map(repr, self.original_strategies)))
+        return "one_of({})".format(", ".join(map(nicerepr, self.original_strategies)))
 
     def do_validate(self) -> None:
         for e in self.element_strategies:
@@ -1173,10 +1171,9 @@ class MappedStrategy(SearchStrategy[MappedTo], Generic[MappedFrom, MappedTo]):
     def calc_is_cacheable(self, recur: RecurT) -> bool:
         return recur(self.mapped_strategy)
 
+    @cached_repr
     def __repr__(self) -> str:
-        if not hasattr(self, "_cached_repr"):
-            self._cached_repr = f"{self.mapped_strategy!r}.map({get_pretty_function_description(self.pack)})"
-        return self._cached_repr
+        return f"{nicerepr(self.mapped_strategy)}.map({get_pretty_function_description(self.pack)})"
 
     def do_validate(self) -> None:
         self.mapped_strategy.validate()
@@ -1341,16 +1338,12 @@ class FilteredStrategy(SearchStrategy[Ex]):
     def calc_is_cacheable(self, recur: RecurT) -> bool:
         return recur(self.filtered_strategy)
 
+    @cached_repr
     def __repr__(self) -> str:
-        if not hasattr(self, "_cached_repr"):
-            self._cached_repr = "{!r}{}".format(
-                self.filtered_strategy,
-                "".join(
-                    f".filter({get_pretty_function_description(cond)})"
-                    for cond in self.flat_conditions
-                ),
-            )
-        return self._cached_repr
+        return nicerepr(self.filtered_strategy) + "".join(
+            f".filter({get_pretty_function_description(cond)})"
+            for cond in self.flat_conditions
+        )
 
     def do_validate(self) -> None:
         # Start by validating our inner filtered_strategy.  If this was a LazyStrategy,

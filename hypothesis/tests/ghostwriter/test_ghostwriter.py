@@ -543,6 +543,69 @@ def test_parametrised_type_value_keeps_its_arguments(value):
     assert evaluate_strategy_source(just(value)).value == value
 
 
+def captures(held):
+    return lambda flag: held if flag else None
+
+
+@pytest.mark.parametrize(
+    "strategy, source, imports",
+    [
+        (
+            just(lambda value: fractions.Fraction(value)),
+            "st.just(lambda value: fractions.Fraction(value))",
+            {"fractions"},
+        ),
+        (
+            just(captures(fractions)),
+            "st.just(lambda flag: fractions if flag else None)",
+            {"fractions"},
+        ),
+        (
+            just(captures(st.fractions)),
+            "st.just(lambda flag: st.fractions if flag else None)",
+            set(),
+        ),
+        (
+            st.integers().map(captures(math.sqrt)),
+            "st.integers().map(lambda flag: sqrt if flag else None)",
+            {("math", "sqrt")},
+        ),
+    ],
+)
+def test_names_inside_a_lambda_are_written_from_what_they_hold(
+    strategy, source, imports
+):
+    assert ghostwriter._valid_syntax_repr(strategy, qualified=True) == (imports, source)
+
+
+OPERANDS_SEEN = []
+
+
+def records_operands(a=captures(fractions), b=captures(st.fractions)):
+    OPERANDS_SEEN.append((a(True), b(True)))
+    return 0
+
+
+def test_binary_operands_which_only_print_alike_stay_distinct():
+    OPERANDS_SEEN.clear()
+    source = ghostwriter.binary_operation(
+        records_operands, associative=False, commutative=True, identity=None
+    )
+    get_test_function(source)()
+    assert {held for pair in OPERANDS_SEEN for held in pair} == {
+        fractions,
+        st.fractions,
+    }
+
+
+def test_transformation_on_a_given_representation_keeps_its_import():
+    imports, source = ghostwriter._valid_syntax_repr(
+        st.sampled_from(enum.Flag).map(math.sqrt), qualified=True
+    )
+    assert source.endswith(".map(sqrt)")
+    assert ("math", "sqrt") in imports
+
+
 def takes_same_named_callbacks(first=math.sqrt, second=cmath.sqrt):
     assert first is math.sqrt
     assert second is cmath.sqrt

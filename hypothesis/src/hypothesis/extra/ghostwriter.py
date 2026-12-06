@@ -74,7 +74,6 @@ generally do their best to write you a useful test.  You can also use
 import ast
 import builtins
 import contextlib
-import copy
 import enum
 import functools
 import inspect
@@ -111,6 +110,7 @@ from hypothesis.internal.reflection import (
     get_pretty_function_description,
     get_signature,
     is_mock,
+    leaf_descriptions,
     nicerepr,
 )
 from hypothesis.internal.validation import check_type
@@ -730,10 +730,10 @@ def _reference(obj, references):
             isinstance(obj, types.MethodType) and found == obj
         ):
             return None
-        if module.startswith("hypothesis.strategies") and (
-            qualname in st.__all__ or obj is _can_hash
-        ):
-            return None  # written as st.<name>, or removed by name, as before
+        if obj is _can_hash:
+            return None  # removed by name, as before
+        if module.startswith("hypothesis.strategies") and qualname in st.__all__:
+            module = "hypothesis.strategies"  # written through the `st` alias
         path = (module, qualname)
     for name, (known, *_) in references.items():
         if known is obj:
@@ -743,12 +743,14 @@ def _reference(obj, references):
     return name
 
 
-def _spell(references, imports, source):
+def _spell(references, imports, source, prefix="st."):
     """Write each reference by its short name, unless that would be ambiguous."""
     used = {name: ref for name, ref in references.items() if name in source}
     owners = defaultdict(set)
     for _, module, qualname in used.values():
-        owners[(qualname or module).partition(".")[0]].add((module, qualname is None))
+        if module != "hypothesis.strategies":
+            root = (qualname or module).partition(".")[0]
+            owners[root].add((module, qualname is None))
     imports = set(imports)
     for name, (_, module, qualname) in used.items():
         root = (qualname or module).partition(".")[0]
@@ -757,6 +759,8 @@ def _spell(references, imports, source):
             text = module
         elif module == "builtins":
             text = qualname
+        elif module == "hypothesis.strategies":
+            text = prefix + qualname
         elif len(owners[root]) == 1:
             imports.add((module, root))
             text = qualname
@@ -802,6 +806,30 @@ def _type_source(value, references):
         if node.id in modules:
             placeholder = _reference(sys.modules[node.id], references)
             edits.replace(edits.start(node), edits.end(node), placeholder)
+    return edits.render(tree)
+
+
+def _lambda_source(function, references):
+    """Return a lambda's source with its free names written from what they hold.
+
+    The printed source says where each name is used; the function itself says
+    which object the name denotes, in its globals or its closure.
+    """
+    if not (inspect.isfunction(function) and function.__name__ == "<lambda>"):
+        return None
+    text = get_pretty_function_description(function)
+    try:
+        tree = ast.parse(text, mode="eval")
+        closure = inspect.getclosurevars(function)
+    except (SyntaxError, ValueError, TypeError):
+        return None
+    held = {**closure.globals, **closure.nonlocals}
+    edits = _SourceEdits(text)
+    for node, bound in _scoped_nodes(tree):
+        if isinstance(node, ast.Name) and node.id in held and node.id not in bound:
+            reference = _reference(held[node.id], references)
+            if reference is not None and isinstance(node.ctx, ast.Load):
+                edits.replace(edits.start(node), edits.end(node), reference)
     return edits.render(tree)
 
 
@@ -864,25 +892,11 @@ def _value_source(value, references):
     return owner and owner + text[len(root.id) :]
 
 
-class _Leaf:
-    """Stands in for one argument while a strategy prints its own structure."""
-
-    def __init__(self, leaves, value):
-        self.name = f"_ghostwriter_leaf_{id(leaves)}_{len(leaves)}_"
-        leaves[self.name] = value
-
-    def __repr__(self):
-        return self.name
-
-
-def _with_leaves(value, leaves, keep=()):
-    if type(value) in (tuple, list):
-        return type(value)(_with_leaves(v, leaves, keep) for v in value)
-    if type(value) is dict:
-        return {k: _with_leaves(v, leaves, keep) for k, v in value.items()}
-    if type(value) in _LITERAL_TYPES or any(value is default for default in keep):
-        return value
-    return _Leaf(leaves, value)
+def _leaf(leaves, value):
+    """Name one part a strategy prints, to be written from the object afterwards."""
+    name = f"_ghostwriter_leaf_{id(leaves)}_{len(leaves)}_"
+    leaves[name] = value
+    return name
 
 
 def _finite_structure(strategy):
@@ -895,71 +909,58 @@ def _finite_structure(strategy):
     kind = type(strategy.elements[0])
     if strategy.force_repr == f"sampled_from({kind.__module__}.{kind.__name__})":
         # every member of an enum, which is how that representation is given
-        r = f"sampled_from({_Leaf(leaves, kind)!r})"
+        r = f"sampled_from({_leaf(leaves, kind)})"
     elif strategy.force_repr is not None:
         r = strategy.force_repr
     elif isinstance(strategy, JustStrategy):
         r = (
             "none()"
             if strategy.value is None
-            else f"just({_Leaf(leaves, strategy.value)!r})"
+            else f"just({_leaf(leaves, strategy.value)})"
         )
     else:
-        elements = [repr(_Leaf(leaves, value)) for value in strategy.elements]
+        elements = [_leaf(leaves, value) for value in strategy.elements]
         opening, closing = strategy.force_repr_braces or ("(", ")")
         comma = "," * (len(elements) == 1 and opening == "(")
         r = f"sampled_from({opening}{', '.join(elements)}{comma}{closing})"
     for name, f, _ in strategy._transformations:
-        r += f".{name}({_Leaf(leaves, f)!r})"
+        r += f".{name}({_leaf(leaves, f)})"
     return set(), r, leaves
 
 
 def _structure(strategy):
     """Return ``(imports, repr, leaves)``: the strategy's own repr of its structure.
 
-    Each non-literal argument is replaced by a named leaf, so that the repr says
-    where every object goes without deciding how to spell it.
+    Each part the strategy prints is replaced by a named leaf, so that the repr
+    says where every object goes without deciding how to spell it.
     """
     leaves, imports = {}, set()
-    try:
-        if isinstance(strategy, LazyStrategy):
-            function = strategy.function
-            arguments = (strategy._LazyStrategy__args, strategy._LazyStrategy__kwargs)
-            transforms = strategy._transformations
-            if strategy._LazyStrategy__representation not in (
-                None,
-                repr(LazyStrategy(function, *arguments, transforms=transforms)),
-            ):
-                return set(), repr(strategy), {}  # a representation it was given
-            # An argument which is the declared default is not printed at all.
-            keep = [p.default for p in get_signature(function).parameters.values()]
-            twin = LazyStrategy(
-                function,
-                *_with_leaves(arguments, leaves, keep),
-                transforms=tuple((n, _Leaf(leaves, f), at) for n, f, at in transforms),
-            )
-            module = _get_module(function).replace("._array_helpers", ".numpy")
-            public = getattr(sys.modules.get(module), function.__name__, None)
+    function = getattr(strategy, "function", None)
+
+    def describe(value):
+        if type(value) in _LITERAL_TYPES:
+            return None
+        if value is function:
+            module = _get_module(value).replace("._array_helpers", ".numpy")
+            public = getattr(sys.modules.get(module), value.__name__, None)
             if not module.startswith("hypothesis.strategies") and (
-                public is not None and inspect.unwrap(public) is function
+                public is not None and inspect.unwrap(public) is value
             ):
-                imports.add((module, function.__name__))
-        else:
-            twin = copy.copy(strategy)
-            for name, value in vars(strategy).items():
-                if name.endswith("_cached_repr"):
-                    delattr(twin, name)
-                elif not name.startswith("_SearchStrategy"):
-                    setattr(twin, name, _with_leaves(value, leaves))
-            try:
-                repr(twin)
-            except AttributeError:
-                for name in vars(strategy):
-                    if name.endswith("_cached_repr"):
-                        setattr(twin, name, None)
-        return imports, repr(twin), leaves
-    except Exception:
-        return set(), repr(strategy), {}
+                imports.add((module, value.__name__))
+            return None
+        if type(value) in (tuple, list, dict) and value:
+            entries = value.items() if type(value) is dict else ((v,) for v in value)
+            body = ", ".join(
+                ": ".join(describe(part) or nicerepr(part) for part in entry)
+                for entry in entries
+            )
+            if type(value) is tuple:
+                return f"({body}{',' * (len(value) == 1)})"
+            return f"[{body}]" if type(value) is list else f"{{{body}}}"
+        return _leaf(leaves, value)
+
+    with leaf_descriptions(describe):
+        return imports, repr(strategy), leaves
 
 
 def _valid_syntax_repr(strategy, *, qualified=False, references=None):
@@ -971,7 +972,9 @@ def _valid_syntax_repr(strategy, *, qualified=False, references=None):
     except (SyntaxError, RecursionError, InvalidArgument):
         return set(), f"{prefix}nothing()"
     # A caller which merges several expressions spells their references together.
-    return (imports, source) if shared else _spell(references, imports, source)
+    if shared:
+        return imports, source
+    return _spell(references, imports, source, prefix)
 
 
 def _imports_for_strategy(strategy):
@@ -1032,6 +1035,8 @@ def _strategy_repr(strategy, prefix, references):
             imports |= more
         elif (found := _value_source(value, references)) is not None:
             checked[name] = found
+        elif (found := _lambda_source(value, references)) is not None:
+            r = r.replace(name, found)
         else:
             display = get_pretty_function_description if finite else nicerepr
             r = r.replace(name, display(value))
@@ -2237,7 +2242,14 @@ def _make_binop_body(
 ) -> tuple[ImportSet, str]:
     strategies = _get_strategies(func)
     operands, b = (strategies.pop(p) for p in list(_get_params(func))[:2])
-    if repr(operands) != repr(b):
+    # Two operands are the same strategy only if they are written the same way
+    # from the objects they hold; their display representations can coincide.
+    references = {}
+    written = [
+        _valid_syntax_repr(s, qualified=True, references=references)[1]
+        for s in (operands, b)
+    ]
+    if written[0] != written[1]:
         operands |= b
     operands_name = func.__name__ + "_operands"
 

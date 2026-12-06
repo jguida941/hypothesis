@@ -18,9 +18,11 @@ from hypothesis.errors import HypothesisWarning, InvalidArgument
 from hypothesis.internal.conjecture.choice import ChoiceT
 from hypothesis.internal.conjecture.data import ConjectureData
 from hypothesis.internal.reflection import (
+    cached_repr,
     get_pretty_function_description,
     is_first_param_referenced_in_function,
     is_identity_function,
+    nicerepr,
 )
 from hypothesis.internal.validation import check_type
 from hypothesis.strategies._internal.strategies import (
@@ -114,14 +116,13 @@ class RecursiveStrategy(SearchStrategy):
             strategies = strategies[1:]
         self.strategy = OneOfStrategy(strategies)
 
+    @cached_repr
     def __repr__(self) -> str:
-        if not hasattr(self, "_cached_repr"):
-            self._cached_repr = (
-                f"recursive({self.base!r}, "
-                f"{get_pretty_function_description(self.extend)}, "
-                f"min_leaves={self.min_leaves}, max_leaves={self.max_leaves})"
-            )
-        return self._cached_repr
+        return (
+            f"recursive({nicerepr(self.base)}, "
+            f"{get_pretty_function_description(self.extend)}, "
+            f"min_leaves={self.min_leaves}, max_leaves={self.max_leaves})"
+        )
 
     def do_validate(self) -> None:
         check_strategy(self.base, "base")
