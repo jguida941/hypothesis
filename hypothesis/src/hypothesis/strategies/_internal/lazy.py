@@ -96,7 +96,8 @@ class LazyStrategy(SearchStrategy[Ex]):
     ):
         super().__init__()
         self.__wrapped_strategy: SearchStrategy[Ex] | None = None
-        self.__representation: str | None = force_repr
+        self.__representation: str | None = None
+        self.__force_repr = force_repr
         self.function = function
         self.__args = args
         self.__kwargs = kwargs
@@ -143,15 +144,12 @@ class LazyStrategy(SearchStrategy[Ex]):
         return self.__wrapped_strategy
 
     def __with_transform(self, method, fn, *, location=None):
-        repr_ = self.__representation
-        if repr_:
-            repr_ = f"{repr_}.{method}({get_pretty_function_description(fn)})"
         return LazyStrategy(
             self.function,
             self.__args,
             self.__kwargs,
             transforms=(*self._transformations, (method, fn, location)),
-            force_repr=repr_,
+            force_repr=self.__force_repr,
         )
 
     def map(self, pack):
@@ -169,28 +167,31 @@ class LazyStrategy(SearchStrategy[Ex]):
 
     def __repr__(self) -> str:
         if self.__representation is None:
-            sig = signature(self.function)
-            pos = [p for p in sig.parameters.values() if "POSITIONAL" in p.kind.name]
-            if len(pos) > 1 or any(p.default is not sig.empty for p in pos):
-                _args, _kwargs = convert_positional_arguments(
-                    self.function, self.__args, self.__kwargs
-                )
-            else:
-                _args, _kwargs = convert_keyword_arguments(
-                    self.function, self.__args, self.__kwargs
-                )
-            kwargs_for_repr = {
-                k: v
-                for k, v in _kwargs.items()
-                if k not in sig.parameters or v is not sig.parameters[k].default
-            }
-            self.__representation = repr_call(
-                self.function, _args, kwargs_for_repr, reorder=False
-            ) + "".join(
+            self.__representation = self.__call_repr() + "".join(
                 f".{method}({get_pretty_function_description(fn)})"
                 for method, fn, _ in self._transformations
             )
         return self.__representation
+
+    def __call_repr(self) -> str:
+        if self.__force_repr is not None:
+            return self.__force_repr
+        sig = signature(self.function)
+        pos = [p for p in sig.parameters.values() if "POSITIONAL" in p.kind.name]
+        if len(pos) > 1 or any(p.default is not sig.empty for p in pos):
+            _args, _kwargs = convert_positional_arguments(
+                self.function, self.__args, self.__kwargs
+            )
+        else:
+            _args, _kwargs = convert_keyword_arguments(
+                self.function, self.__args, self.__kwargs
+            )
+        kwargs_for_repr = {
+            k: v
+            for k, v in _kwargs.items()
+            if k not in sig.parameters or v is not sig.parameters[k].default
+        }
+        return repr_call(self.function, _args, kwargs_for_repr, reorder=False)
 
     def do_draw(self, data: ConjectureData) -> Ex:
         return data.draw(self.wrapped_strategy)
