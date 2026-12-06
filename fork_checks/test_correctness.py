@@ -2753,8 +2753,15 @@ def new_integers(printed):
     return strategy, f"integers(min_value={bound})"
 
 
+def derived_and_printed():
+    strategy, _ = new_integers(printed=False)
+    derived = strategy.map(CountedCallback())
+    return derived, repr(derived)
+
+
 NOT_PRINTED = ("not printed", lambda: new_integers(printed=False))
 PRINTED_EARLIER = ("printed earlier", lambda: new_integers(printed=True))
+DERIVED_AND_PRINTED = ("derived and printed", derived_and_printed)
 FLAG_MEMBERS = ("flag members", lambda: (
     st.sampled_from(Shade), f"sampled_from({Shade.__module__}.Shade)"))
 # Hypothesis cannot build this class, so from_type() gives a strategy which
@@ -2798,12 +2805,15 @@ def draws_with(callback_type):
 def test_OTHER_002_callback_described_while_deriving():
     check_derivations(
         not_described_while_deriving,
-        [PRINTED_EARLIER, FLAG_MEMBERS, UNRESOLVED_TYPE],
+        [PRINTED_EARLIER, DERIVED_AND_PRINTED, FLAG_MEMBERS, UNRESOLVED_TYPE],
     )
 
 
 def test_OTHER_002_unprintable_callback():
-    check_derivations(draws_with(UnprintableCallback), [PRINTED_EARLIER, FLAG_MEMBERS])
+    check_derivations(
+        draws_with(UnprintableCallback),
+        [PRINTED_EARLIER, DERIVED_AND_PRINTED, FLAG_MEMBERS],
+    )
 
 
 def test_OTHER_002_callback_description_controls():
@@ -2817,11 +2827,8 @@ def test_OTHER_002_callback_description_controls():
         assert described == (1, 1), described
         assert repr(parent) == text, repr(parent)
 
+    generating = [NOT_PRINTED, PRINTED_EARLIER, DERIVED_AND_PRINTED, FLAG_MEMBERS]
     check_derivations(not_described_while_deriving, [NOT_PRINTED])
-    check_derivations(
-        printed_once, [NOT_PRINTED, PRINTED_EARLIER, FLAG_MEMBERS, UNRESOLVED_TYPE]
-    )
-    check_derivations(
-        draws_with(CountedCallback), [NOT_PRINTED, PRINTED_EARLIER, FLAG_MEMBERS]
-    )
+    check_derivations(printed_once, [*generating, UNRESOLVED_TYPE])
+    check_derivations(draws_with(CountedCallback), generating)
     check_derivations(draws_with(UnprintableCallback), [NOT_PRINTED])
