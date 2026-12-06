@@ -51,6 +51,14 @@ Use Python 3.12 and 3.14 separately, with distinct output directories. The runne
 
 Outputs include `comparison.md`, `comparison.json`, JUnit XML, pytest and build logs, runtime and dependency records, and a suite digest. A successful runner exit means collection completed, not that every test passed.
 
+## Educational compatibility and maintenance cost
+
+The [fork's purpose and semantic preservation principle](README.md#why-this-fork-exists) distinguish known information from information Ghostwriter cannot infer. The experiment is not qualified merely because defect cases pass. Explicit TODOs and unknown-type placeholders must remain meaningful, and ordinary generated tests and supported properties must still work.
+
+[QUAL-001 (#13)](https://github.com/jguida941/hypothesis/issues/13) owns the additional positive controls, native regression/compatibility requirements and cost measurements. Compare production and test changes, dependencies and API behavior, generation and CI runtime, and sync/repair effort at pinned revisions. Use the same environments and workload; publish observed deltas, including regressions. No maintenance-cost claim follows from a conflict-free merge alone.
+
+These controls and cost measurements are **not yet qualified**. The initial paired run is blocked by [#12](https://github.com/jguida941/hypothesis/issues/12). Keep this index tied to actual evidence and record new results here when available.
+
 ## Evidence interpretation
 
 | Upstream | Fork | Meaning |

@@ -4,7 +4,35 @@
 
 # Hypothesis
 
-> Independent correctness-focused fork. Upstream's decision to stop accepting Ghostwriter patches is recorded in the [correctness comparison](CORRECTNESS_LOG.md), with reproducible cases, pending fixes, and a runner that compares both versions using identical tests. The original project description follows.
+> An independent, correctness-focused fork of [Hypothesis](https://github.com/HypothesisWorks/hypothesis), initially focused on Ghostwriter. We preserve its educational purpose while correcting reproducible semantic defects.
+
+## Why this fork exists
+
+On December 5, 2026, upstream [declined further investment in the outstanding Ghostwriter issues and patches](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628). We are continuing that work here as an experiment in software correctness, not replacing Ghostwriter with another test-generation system.
+
+**Best effort should mean incomplete when necessary, not silently incorrect when the semantics are already known.** A test generator can leave users meaningful work to do without changing the meaning of their code.
+
+| Intentional educational limitations we preserve | Semantic defects we aim to correct |
+| --- | --- |
+| Explicit TODOs for unknown strategies | Changing known literal values |
+| Placeholders for missing information | Changing local or captured name bindings |
+| Assertions and properties for the user to supply | Changing callback results or format metadata |
+| Limited inference of semantic properties | Removing user operations or producing misleading failures |
+
+For example, for a parameter annotated as `Literal["text", "binary"]`, the generated strategy must draw the declared values, not `"st.text"` or `"st.binary"`. This is a preservation requirement, not a request to infer a new property. See [GW-001](https://github.com/jguida941/hypothesis/issues/2) for the reproduction and repair.
+
+## How we demonstrate the difference
+
+We run identical public-API checks against pinned upstream and fork revisions. A correction must reproduce the specific upstream defect, satisfy the same contract in the fork, and preserve supported behavior. Positive controls cover intentional scaffolding, ordinary inference and generated properties; native regression tests check broader compatibility. Changes should be narrow, require no unnecessary dependencies, and minimize divergence from upstream.
+
+- [Correctness comparison and reproduction instructions](CORRECTNESS_LOG.md): observed results, revision identities and run evidence.
+- [Fork issues](https://github.com/jguida941/hypothesis/issues): individual defects, reproductions, repair scope and acceptance.
+- [Shared executable cases](fork_checks/test_correctness.py) and [comparison runner](fork_checks/compare.py): same checks on both implementations.
+- [Educational compatibility and maintenance-cost qualification](https://github.com/jguida941/hypothesis/issues/13): verify the original purpose remains intact and measure the cost of the changes.
+
+We do not equate a merged patch with a verified fix, claim universal correctness, or assume maintenance is free. Qualification status is recorded in the comparison, including failures and blocked runs. The goal is measurable correctness improvement with a proportionate maintenance burden.
+
+The fork's `master` branch is reserved for the upstream-only baseline; this integration branch contains the fork changes. The original upstream project description and resources follow.
 
 * [Website](https://hypothesis.works/)
 * [Documentation](https://hypothesis.readthedocs.io/en/latest/)
@@ -38,9 +66,11 @@ fails with the simplest possible failing test case:
 Failing test case: test_matches_builtin(ls=[0, 0])
 ```
 
-### Installation
+### Installation (upstream)
 
-To install Hypothesis:
+The following command installs the upstream release, not this fork. To evaluate the fork, use the revision-pinned build instructions in the [correctness comparison](CORRECTNESS_LOG.md).
+
+To install upstream Hypothesis:
 
 ```
 pip install hypothesis
