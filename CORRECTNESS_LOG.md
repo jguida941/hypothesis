@@ -1,39 +1,44 @@
 # Upstream versus fork: correctness comparison
 
-The independent fork tracks upstream Hypothesis and addresses reproducible correctness defects. Upstream [declined further Ghostwriter patches on December 5, 2026](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628). The comparison concerns observable software behavior, not maintainer intent.
+The independent fork tracks upstream Hypothesis and addresses reproducible correctness defects. Upstream [declined further Ghostwriter patches on December 5, 2026](https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628).
 
-## Pinned initial comparison
+The [fork issue tracker](https://github.com/jguida941/hypothesis/issues) owns defect reports, reproduction instructions, repair scope, remaining work, and acceptance decisions. This document is the index of observed comparative test results, not a second backlog. The [comparison suite](fork_checks/test_correctness.py) defines executable checks; the [runner](fork_checks/compare.py) collects evidence.
 
-- Upstream baseline: [4667e406](https://github.com/HypothesisWorks/hypothesis/commit/4667e406e2370db04d307f569294e02ed985a59b) (fork `master`).
-- Integrated code candidate: [572f8323](https://github.com/jguida941/hypothesis/commit/572f8323dbffc36d5ad94b084b97f78ff9eb621c) (five repair PRs, [fork PR #1](https://github.com/jguida941/hypothesis/pull/1)).
-- [Pinned implementation diff](https://github.com/jguida941/hypothesis/compare/4667e406e2370db04d307f569294e02ed985a59b...572f8323dbffc36d5ad94b084b97f78ff9eb621c). No Git merge conflicts. Runtime qualification is separate.
+## Current comparison checkpoint
 
-**Comparison status: NOT RUN at these pins.** Historical reports and merged code are not a substitute for freshly executed cases. The new suite is in [fork_checks/test_correctness.py](fork_checks/test_correctness.py). The runner produces the actual per-test outcomes, not inferred PASS/FAIL labels.
+| Role | Revision / evidence |
+| --- | --- |
+| Upstream baseline (fork `master`) | [4667e406](https://github.com/HypothesisWorks/hypothesis/commit/4667e406e2370db04d307f569294e02ed985a59b) |
+| Integrated Hypothesis source | [572f8323](https://github.com/jguida941/hypothesis/commit/572f8323dbffc36d5ad94b084b97f78ff9eb621c) |
+| Tested checkout in first workflow | [2f7c2ca4](https://github.com/jguida941/hypothesis/commit/2f7c2ca40c7ca455078209e59538a052be4e00f4) (comparison infrastructure added; same integrated Hypothesis source) |
+| Repair integration | [Fork PR #1](https://github.com/jguida941/hypothesis/pull/1), five original repair PRs, no Git conflicts |
+| Source comparison | [4667e406...572f8323](https://github.com/jguida941/hypothesis/compare/4667e406e2370db04d307f569294e02ed985a59b...572f8323dbffc36d5ad94b084b97f78ff9eb621c) |
+| Latest comparison evidence | [Run 47588698220](https://github.com/jguida941/hypothesis/actions/runs/47588698220), Python 3.12 and 3.14 |
+| Qualification | **Blocked before tests:** [#12](https://github.com/jguida941/hypothesis/issues/12) |
 
-## Defect-by-defect comparison and issue backlog
+The first workflow completed but both revisions failed during package builds on both interpreters. All 13 cases were reported as NOT RUN. No claim of a verified behavioral advantage is made yet. Historical upstream reproductions and previous patch-specific test results remain linked from the owning issues.
 
-Each row is an issue-ready record: a stable ID, observed upstream behavior, expected behavior, original report/repair, executable oracle, and current disposition. The exact historical reproductions are linked. All rows stay unqualified until the same test is executed on both revisions and the recorded failure is reviewed.
+## Defect-by-defect results
 
-**Issue-tracker blocker:** GitHub returned HTTP 410 ("Issues has been disabled in this repository") when attempting to create GW-001. Enable Issues in the fork's Settings → General → Features, then create one fork issue per GW/OTHER row, retaining these IDs and the linked test and historical evidence. Do not close the issues merely because a patch was integrated. This table serves as the single backlog until migration; replace its issue-title links with actual fork issue links after creation.
+Each row points to its owning fork issue and the exact executable case(s). Multiple test cases associated with a defect must be considered together; successful controls alone do not qualify a defect. Results below summarize the first recorded run across both interpreters.
 
-| ID / issue title | Historically reported upstream behavior | Required behavior | Origin / repair | Executable comparison case(s) | Upstream at pin | Fork at pin | Repair state |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| GW-001: Literal value corruption | `Literal["text","binary"]` produces values prefixed with `st.`; call-shaped strings can also be changed. | Preserve literal data; retain genuine strategy references. | [#4994](https://github.com/HypothesisWorks/hypothesis/issues/4994) / [#5000](https://github.com/HypothesisWorks/hypothesis/pull/5000) | `test_GW_001_literals`, `test_GW_001_strategy_reference` (control) | Not run | Not run | Integrated |
-| GW-002: Local variable corruption | `lambda text=1: text` can return `st.text` rather than 1. | Preserve lexical bindings and callback results. | [#5002](https://github.com/HypothesisWorks/hypothesis/issues/5002) / [#5007](https://github.com/HypothesisWorks/hypothesis/pull/5007) | `test_GW_002_local_binding` | Not run | Not run | Integrated |
-| GW-003: Captured callback binding loss | Distinct defaults capturing the module `fractions` and strategy `st.fractions` can collapse to one generated branch. | Execute both distinct callback bindings in equivalence tests. | [#5013](https://github.com/HypothesisWorks/hypothesis/pull/5013), related to #5002 | `test_GW_003_distinct_captures` | Not run | Not run | Integrated |
-| GW-004: Module prefix corruption | `"builtins.marker"`, `"__main__.marker"` and `"hypothesis.strategies.marker"` can become `"marker"`. | Preserve literal values and avoid changing binding semantics. | [#5003](https://github.com/HypothesisWorks/hypothesis/issues/5003) / [#5009](https://github.com/HypothesisWorks/hypothesis/pull/5009) | `test_GW_004_module_prefixes` | Not run | Not run | Integrated |
-| GW-005: Debug f-string semantic changes | Module rewriting can change debug labels and the format specification passed to user code. | Preserve displayed text and nested formatting semantics. | [#5009](https://github.com/HypothesisWorks/hypothesis/pull/5009) | `test_GW_005_debug_label`, `test_GW_005_nested_format` | Not run | Not run | Integrated |
-| GW-006: Strategy cleanup corrupts literal/user expressions | Internal cleanup can erase `".filter(_can_hash)"` and placeholder-like strings; some user expressions can also be altered. | Preserve user literal text and expressions; maintain intentional cleanup of genuine internal filters. | [#5014](https://github.com/HypothesisWorks/hypothesis/pull/5014) | `test_GW_006_cleanup_literals` (literal scope); additional existing regression tests linked in PR | Not run | Not run | Partially addressed; GW-009 remains |
-| GW-007: Template-string expression metadata changes | Python 3.14+ interpolation expression changes from `builtins.len(xs)` to `len(xs)`. | Preserve observable expression metadata and value. | [#5010](https://github.com/HypothesisWorks/hypothesis/issues/5010) | `test_GW_007_template_expression` (3.14+) | Not run | Not run | Unresolved |
-| GW-008: Callback default becomes nothing() | A callback with a strategy function as its own default can produce `st.nothing()`. | Generate an executable callback with the correct original default. | [#5011](https://github.com/HypothesisWorks/hypothesis/issues/5011) | `test_GW_008_callback_default` | Not run | Not run | Unresolved |
-| GW-009: User filter call removed | A direct or list-wrapped user `.filter(_can_hash)` call can be erased, passing the receiver instead. | Preserve user calls; distinguish internal filter provenance. | [#5012](https://github.com/HypothesisWorks/hypothesis/issues/5012), explicit limitation of [#5014](https://github.com/HypothesisWorks/hypothesis/pull/5014) | `test_GW_009_user_filter` | Not run | Not run | Unresolved |
-| OTHER-001: Callable prototype metadata | A callable instance with an inspectable signature can fail with missing function metadata. | Generate a callback with the expected interface and return value. | [#4950](https://github.com/HypothesisWorks/hypothesis/issues/4950) (open upstream) / [#4951](https://github.com/HypothesisWorks/hypothesis/pull/4951) (closed) | `test_OTHER_001_callable_prototype` | Not run | Not run | Unintegrated, outside Ghostwriter |
+| Case | Fork issue | Comparison test(s) | Upstream | Fork |
+| --- | --- | --- | --- | --- |
+| GW-001 | [#2 — Literal value corruption](https://github.com/jguida941/hypothesis/issues/2) | `test_GW_001_literals`, `test_GW_001_strategy_reference` (control) | NOT RUN | NOT RUN |
+| GW-002 | [#3 — Local variable corruption](https://github.com/jguida941/hypothesis/issues/3) | `test_GW_002_local_binding` | NOT RUN | NOT RUN |
+| GW-003 | [#4 — Captured callback binding loss](https://github.com/jguida941/hypothesis/issues/4) | `test_GW_003_distinct_captures` | NOT RUN | NOT RUN |
+| GW-004 | [#5 — Module prefix corruption](https://github.com/jguida941/hypothesis/issues/5) | `test_GW_004_module_prefixes` | NOT RUN | NOT RUN |
+| GW-005 | [#6 — Debug f-string semantic changes](https://github.com/jguida941/hypothesis/issues/6) | `test_GW_005_debug_label`, `test_GW_005_nested_format` | NOT RUN | NOT RUN |
+| GW-006 | [#7 — Strategy cleanup corrupts literals](https://github.com/jguida941/hypothesis/issues/7) | `test_GW_006_cleanup_literals` (literal scope) | NOT RUN | NOT RUN |
+| GW-007 | [#8 — Template-string expression metadata](https://github.com/jguida941/hypothesis/issues/8) | `test_GW_007_template_expression` (3.14+) | NOT RUN | NOT RUN |
+| GW-008 | [#9 — Callback default becomes nothing()](https://github.com/jguida941/hypothesis/issues/9) | `test_GW_008_callback_default` | NOT RUN | NOT RUN |
+| GW-009 | [#10 — User filter call removed](https://github.com/jguida941/hypothesis/issues/10) | `test_GW_009_user_filter` | NOT RUN | NOT RUN |
+| OTHER-001 | [#11 — Callable prototype metadata](https://github.com/jguida941/hypothesis/issues/11) | `test_OTHER_001_callable_prototype` | NOT RUN | NOT RUN |
+| SHARED-001 | [Upstream #4992](https://github.com/HypothesisWorks/hypothesis/issues/4992), [merged fix #4993](https://github.com/HypothesisWorks/hypothesis/pull/4993) | `test_SHARED_001_already_upstream` (control, not a fork advantage) | NOT RUN | NOT RUN |
 
-**Control — not a fork advantage:** [#4992](https://github.com/HypothesisWorks/hypothesis/issues/4992), fixed by [#4993](https://github.com/HypothesisWorks/hypothesis/pull/4993) upstream on November 30. `test_SHARED_001_already_upstream` checks equal falsy keys share a value in both versions.
+## Reproduce the comparison
 
-## Produce real comparison evidence
-
-From a checkout of this integration branch, run:
+From a checkout of the integration branch:
 
 ```sh
 python fork_checks/compare.py \
@@ -42,25 +47,32 @@ python fork_checks/compare.py \
   --output ../hypothesis-comparison-20261205
 ```
 
-Use Python 3.12 and 3.14 in separate runs with distinct output directories (3.14 is necessary for GW-007). The runner builds two detached worktrees in isolated virtual environments, resolves a common dependency set once, installs each revision without changing that set, runs an identical external suite, and captures JUnit XML, test output, package versions, dependency lock, suite digest, and actual commit SHAs. It requires Git, Rust, Python, and network access for build dependencies. The [fork-only workflow](.github/workflows/fork-correctness.yml) collects both interpreter reports when fork Actions are enabled; the workflow's success means collection completed, not that all tests passed.
+Use Python 3.12 and 3.14 separately, with distinct output directories. The runner requires Git, Rust, Python, and network access for dependencies. It uses detached worktrees and isolated virtual environments, a common resolved dependency set, and the same external suite for both revisions. The [fork-only workflow](.github/workflows/fork-correctness.yml) collects evidence on both interpreters.
 
-Report artifacts:
+Outputs include `comparison.md`, `comparison.json`, JUnit XML, pytest and build logs, runtime and dependency records, and a suite digest. A successful runner exit means collection completed, not that every test passed.
 
-- `comparison.md`: actual side-by-side outcomes for every case.
-- `comparison.json`: machine-readable results with pinned revisions, interpreter and suite digest.
-- `baseline.xml`, `candidate.xml`, and corresponding pytest/build logs: failure evidence and blockers.
-- `common-dependencies.txt`, runtime and freeze logs: environment evidence.
+## Evidence interpretation
 
-A FAIL/PASS pair counts as an improvement only after checking that the baseline failed for the intended semantic defect rather than an unrelated error. PASS/FAIL is a possible regression. FAIL/FAIL remains unresolved, PASS/PASS is not a fork advantage, SKIP/ERROR/NOT RUN are not correctness evidence. Do not cherry-pick only passing cases. Run the full existing Ghostwriter suite and broader compatibility/regression tests independently before declaring a code candidate qualified.
+| Upstream | Fork | Meaning |
+| --- | --- | --- |
+| FAIL | PASS | Candidate improvement only after confirming the precise upstream semantic failure |
+| FAIL | FAIL | Defect remains or failure requires investigation |
+| PASS | FAIL | Possible fork regression |
+| PASS | PASS | No demonstrated fork advantage |
+| ERROR, SKIP or NOT RUN | Any (or vice versa) | Insufficient evidence for a paired correctness verdict |
+
+Before closing a fork issue, link the matching run evidence, verify the intended behavior and controls, and qualify the applicable native regression and compatibility tests. A merged patch is not proof of correctness. The issue owns acceptance; the table reports observed results.
 
 ## Checkpoint history
 
-| Date | Evidence | Result |
+| Date (ET) | Evidence | Result |
 | --- | --- | --- |
-| Before 2026-12-05 | [PR #5000](https://github.com/HypothesisWorks/hypothesis/pull/5000) reports earlier patch validation | CPython 3.11.18: 246 passed, 1 skipped; CPython 3.12.14: 244 passed, 3 skipped; format/lint/diff checks passed. Not a fresh comparison at these pins. |
-| 2026-12-05 ET | [Integration PR #1](https://github.com/jguida941/hypothesis/pull/1) | Git merge successful; 21 upstream commits incorporated; baseline preserved; four-file code diff (337 source additions/69 deletions, 435 test additions/5 deletions, four fixture lines, seven release-note lines). No runtime results obtained. |
-| 2026-12-05 ET | Identical public API comparison suite and runner added | Issue tracker disabled; local environment cannot clone GitHub or install required dependencies. Comparison and native qualification pending. |
+| Before 2026-12-05 | [Upstream PR #5000](https://github.com/HypothesisWorks/hypothesis/pull/5000) | Earlier patch validation reported 246 passed / 1 skipped (Python 3.11.18), 244 passed / 3 skipped (Python 3.12.14), format/lint/diff checks passed. Not a paired result at the current revisions. |
+| 2026-12-05 | [Fork PR #1](https://github.com/jguida941/hypothesis/pull/1) | Integrated repair stack; 21 upstream commits incorporated into the fork; clean baseline preserved. Implementation delta: +337/−69 source lines; +435/−5 main test lines; four fixture lines and seven release-note lines added. |
+| 2026-12-05 | [Comparison infrastructure](https://github.com/jguida941/hypothesis/commit/2f7c2ca40c7ca455078209e59538a052be4e00f4) | Added 13 executable comparison cases, runner and workflow. |
+| 2026-12-05 | [First workflow run](https://github.com/jguida941/hypothesis/actions/runs/47588698220) | Both package builds failed before tests on Python 3.12 and 3.14. [#12](https://github.com/jguida941/hypothesis/issues/12) owns investigation. |
+| 2026-12-05 | [Fork issues #2–#11](https://github.com/jguida941/hypothesis/issues) | Migrated all ten tracked defect records to the enabled issue tracker. |
 
-## Ongoing maintenance
+## Maintenance
 
-Keep master upstream-only. For every upstream sync pin the actual baseline and candidate, run identical cases, review exact failure evidence, append the checkpoint and link the retained raw evidence. Update table cells only from the corresponding pinned results, never from issue closure or patch presence. Add newly found cases with stable IDs and migrate them to the fork issue tracker once enabled. Keep the issue tracker responsible for unresolved work and this document responsible for the cross-version comparison; do not maintain two independent sources of defect status.
+Keep fork `master` upstream-only. Pin both revisions for each comparison and preserve raw evidence (including the exact interpreter and suite digest). Update results only from the matching run; append history when revisions change. Add future defects to the fork issue tracker with stable case IDs and linked executable checks, and add rows here when they enter the comparison. Track infrastructure blockers separately from product defects. Do not silently replace older results or count an upstream-accepted fix as a fork-only advantage.
