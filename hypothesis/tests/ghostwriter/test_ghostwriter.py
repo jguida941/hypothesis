@@ -13,6 +13,7 @@ import builtins
 import cmath
 import enum
 import fractions
+import importlib
 import inspect
 import json
 import math
@@ -454,12 +455,53 @@ def test_equivalent_keeps_distinct_callback_bindings():
     }
 
 
-def test_discarded_union_member_does_not_supply_an_import():
+def evaluate_strategy_source(strategy):
+    # Evaluate the source written for a strategy, using only the imports it asks for.
+    imports, source = ghostwriter._valid_syntax_repr(strategy, qualified=True)
+    namespace = {"st": st}
+    for imp in imports:
+        if isinstance(imp, str):
+            importlib.import_module(imp)
+            root = imp.partition(".")[0]
+            namespace[root] = importlib.import_module(root)
+        elif imp[0] != "builtins":
+            namespace[imp[1]] = getattr(importlib.import_module(imp[0]), imp[1])
+    return eval(source, namespace)
+
+
+def test_union_of_distinct_callbacks_sharing_a_name_keeps_both():
     imports, source = ghostwriter._valid_syntax_repr(
         just(math.sqrt) | just(cmath.sqrt), qualified=True
     )
-    assert source == "st.just(sqrt)"
-    assert imports == {("math", "sqrt")}
+    assert source == "st.one_of(st.just(math.sqrt), st.just(cmath.sqrt))"
+    assert imports == {"math", "cmath"}
+
+
+def test_repeated_union_member_supplies_one_branch_and_one_import():
+    imports, source = ghostwriter._valid_syntax_repr(
+        just(math.sqrt) | just(math.sqrt), qualified=True
+    )
+    assert source == "st.just(math.sqrt)"
+    assert imports == {"math"}
+
+
+@pytest.mark.parametrize(
+    "values", [[math.sqrt, cmath.sqrt], [cmath.sqrt, math.sqrt], [math.sqrt, math.sqrt]]
+)
+def test_sampled_callbacks_sharing_a_name_keep_their_identity(values):
+    rebuilt = evaluate_strategy_source(st.sampled_from(values))
+    assert len(rebuilt.elements) == len(values)
+    assert all(a is b for a, b in zip(rebuilt.elements, values, strict=True))
+
+
+@pytest.mark.parametrize("values", [tuple(range(600)), (1, ..., 2)])
+def test_sampled_values_are_written_in_full(values):
+    assert evaluate_strategy_source(st.sampled_from(values)).elements == values
+
+
+@pytest.mark.parametrize("value", [list[int], dict[str, list[int]], int | None])
+def test_parametrised_type_value_keeps_its_arguments(value):
+    assert evaluate_strategy_source(just(value)).value == value
 
 
 @pytest.mark.parametrize(

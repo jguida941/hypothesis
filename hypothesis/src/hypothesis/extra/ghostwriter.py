@@ -75,6 +75,7 @@ import ast
 import builtins
 import contextlib
 import enum
+import functools
 import inspect
 import os
 import re
@@ -105,7 +106,11 @@ import black
 from hypothesis import Verbosity, find, settings, strategies as st
 from hypothesis.errors import InvalidArgument, SmallSearchSpaceWarning
 from hypothesis.internal.compat import get_type_hints
-from hypothesis.internal.reflection import get_signature, is_mock
+from hypothesis.internal.reflection import (
+    get_pretty_function_description,
+    get_signature,
+    is_mock,
+)
 from hypothesis.internal.validation import check_type
 from hypothesis.provisional import domains
 from hypothesis.strategies._internal.collections import ListStrategy
@@ -784,6 +789,112 @@ def _clean_strategy_repr(r):
     return source.apply(source.edits)
 
 
+_LITERAL_TYPES = (int, float, complex, str, bytes, bool, type(None), EllipsisType)
+
+
+def _reference(obj):
+    """Return ``(imports, source)`` naming ``obj`` itself, or None.
+
+    A display name is only a spelling.  This is checked: after the imports,
+    evaluating the source gives back this exact object.
+    """
+    if isinstance(obj, types.ModuleType):
+        return {obj.__name__}, obj.__name__
+    try:
+        module = _get_module(obj)
+        qualname = getattr(obj, "__qualname__", None) or obj.__name__
+        found = functools.reduce(getattr, qualname.split("."), sys.modules[module])
+    except Exception:
+        return None
+    if found is not obj and not (isinstance(obj, types.MethodType) and found == obj):
+        return None
+    if module == "builtins":
+        return {("builtins", qualname.partition(".")[0])}, qualname
+    return {module}, f"{module}.{qualname}"
+
+
+def _type_source(value):
+    """Return ``(imports, source)`` for a typing object whose repr rebuilds it."""
+    text = repr(value)
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+    allowed = (
+        ast.Expression,
+        ast.Name,
+        ast.Attribute,
+        ast.Subscript,
+        ast.BinOp,
+        ast.BitOr,
+        ast.Tuple,
+        ast.List,
+        ast.Constant,
+        ast.Load,
+    )
+    if not all(isinstance(node, allowed) for node in ast.walk(tree)):
+        return None
+    roots = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    modules = {r for r in roots if r in sys.modules and not hasattr(builtins, r)}
+    try:
+        rebuilt = eval(text, {r: sys.modules[r] for r in modules})
+    except Exception:
+        return None
+    if type(rebuilt) is not type(value) or rebuilt != value:
+        return None
+    return modules | {("builtins", r) for r in roots - modules}, text
+
+
+def _value_source(value):
+    """Return ``(imports, source)`` for a known value, from the value itself."""
+    kind = type(value)
+    if kind is float and (value != value or value in (float("inf"), float("-inf"))):
+        return set(), f"float({str(value)!r})"
+    if kind in _LITERAL_TYPES:
+        return set(), "..." if value is ... else repr(value)
+    if kind in (tuple, list) or (kind in (set, frozenset, dict) and value):
+        entries = value.items() if kind is dict else ((item,) for item in value)
+        parts = [[_value_source(part) for part in entry] for entry in entries]
+        imports = set().union(*(i for entry in parts for i, _ in entry))
+        body = ", ".join(": ".join(s for _, s in entry) for entry in parts)
+        if kind is tuple:
+            return imports, f"({body}{',' * (len(parts) == 1)})"
+        if kind is list:
+            return imports, f"[{body}]"
+        return imports, f"frozenset({{{body}}})" if kind is frozenset else f"{{{body}}}"
+    if isinstance(value, enum.Enum) and getattr(kind, value.name or "", None) is value:
+        imports, owner = _value_source(kind)
+        return imports, f"{owner}.{value.name}"
+    typing_object = isinstance(value, (types.GenericAlias, types.UnionType))
+    typing_object |= kind.__module__ == "typing"
+    found = _reference(value) or (_type_source(value) if typing_object else None)
+    # Otherwise this is only the display description, as it was before.
+    return found or (set(), get_pretty_function_description(value))
+
+
+def _finite_repr(strategy):
+    """Return ``(imports, repr)`` of a finite strategy, built from its elements.
+
+    The display repr abbreviates long collections and prints short names, so it
+    cannot tell apart distinct objects which happen to share a name.
+    """
+    sources = [_value_source(value) for value in strategy.elements]
+    sources += [_value_source(f) for _, f, _ in strategy._transformations]
+    imports = set().union(*(i for i, _ in sources))
+    elements = [s for _, s in sources[: len(strategy.elements)]]
+    if isinstance(strategy, JustStrategy):
+        r = "none()" if strategy.value is None else f"just({elements[0]})"
+    else:
+        opening, closing = strategy.force_repr_braces or ("(", ")")
+        comma = "," * (len(elements) == 1 and opening == "(")
+        r = f"sampled_from({opening}{', '.join(elements)}{comma}{closing})"
+    for (name, _, _), (_, source) in zip(
+        strategy._transformations, sources[len(strategy.elements) :], strict=True
+    ):
+        r += f".{name}({source})"
+    return imports, r
+
+
 def _valid_syntax_repr(strategy, *, qualified=False):
     prefix = "st." if qualified else ""
     try:
@@ -835,13 +946,26 @@ def _strategy_repr(strategy, prefix):
     # Return a syntactically-valid strategy repr, including fixing some
     # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
     # String-replace to hide the special case in from_type() for Decimal('snan')
-    r = repr(strategy)
+    known = set()
+    if isinstance(strategy, SampledFromStrategy) and strategy.force_repr is None:
+        known, r = _finite_repr(strategy)
+    else:
+        r = repr(strategy)
     if "<unknown>" in r or ".filter(_can_hash)" in r:
         r = _clean_strategy_repr(r)
     compile(r, "<string>", "eval")
     # Finally, try to work out the imports we need for builds(), .map(),
     # .filter(), and .flatmap() to work without NameError
-    imports = {i for i in _imports_for_strategy(strategy) if i[1] in r}
+    free = {
+        node.id
+        for node, bound in _scoped_nodes(ast.parse(r, mode="eval"))
+        if isinstance(node, ast.Name) and node.id not in bound
+    }
+    imports = known | {
+        i
+        for i in _imports_for_strategy(strategy)
+        if (i if isinstance(i, str) else i[1]).partition(".")[0] in free
+    }
     return imports, _st_strategy_names(r, strategy) if prefix else r
 
 
