@@ -13,6 +13,7 @@ import builtins
 import cmath
 import enum
 import fractions
+import importlib
 import inspect
 import json
 import math
@@ -23,7 +24,7 @@ import sys
 import time
 import unittest
 import unittest.mock
-from collections.abc import Generator, KeysView, Sequence, Sized, ValuesView
+from collections.abc import Generator, Hashable, KeysView, Sequence, Sized, ValuesView
 from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
@@ -457,12 +458,178 @@ def test_equivalent_keeps_distinct_callback_bindings():
     }
 
 
-def test_discarded_union_member_does_not_supply_an_import():
+def evaluate_strategy_source(strategy):
+    # Evaluate the source written for a strategy, using only the imports it asks for.
+    imports, source = ghostwriter._valid_syntax_repr(strategy, qualified=True)
+    namespace = {"st": st}
+    for imp in imports:
+        if isinstance(imp, str):
+            importlib.import_module(imp)
+            root = imp.partition(".")[0]
+            namespace[root] = importlib.import_module(root)
+        elif imp[0] != "builtins":
+            namespace[imp[1]] = getattr(importlib.import_module(imp[0]), imp[1])
+    return eval(source, namespace)
+
+
+@pytest.mark.parametrize(
+    "first, second", [(math.sqrt, cmath.sqrt), (cmath.sqrt, math.sqrt)]
+)
+def test_union_of_distinct_callbacks_sharing_a_name_keeps_both(first, second):
     imports, source = ghostwriter._valid_syntax_repr(
-        just(math.sqrt) | just(cmath.sqrt), qualified=True
+        just(first) | just(second) | just(first), qualified=True
+    )
+    names = [f"{f.__module__}.sqrt" for f in (first, second)]
+    assert source == f"st.one_of(st.just({names[0]}), st.just({names[1]}))"
+    assert imports == {"math", "cmath"}
+
+
+def test_equal_union_members_without_references_are_written_once():
+    imports, source = ghostwriter._valid_syntax_repr(
+        just([1, 2]) | just([1, 2]), qualified=True
+    )
+    assert source == "st.just([1, 2])"
+    assert imports == set()
+
+
+def test_union_of_mapped_callbacks_sharing_a_name_keeps_both():
+    imports, source = ghostwriter._valid_syntax_repr(
+        st.integers().map(math.sqrt) | st.integers().map(cmath.sqrt), qualified=True
+    )
+    assert source == (
+        "st.one_of(st.integers().map(math.sqrt), st.integers().map(cmath.sqrt))"
+    )
+    assert imports == {"math", "cmath"}
+
+
+def test_reference_which_is_not_written_supplies_no_import():
+    # A strategy which cannot be written is replaced as a whole.  The callable it
+    # mentioned must not be imported, nor make the written `sqrt` ambiguous.
+    references = {}
+    kept_imports, kept = ghostwriter._valid_syntax_repr(
+        just(math.sqrt), qualified=True, references=references
+    )
+    dropped = ghostwriter._valid_syntax_repr(
+        st.sampled_from([cmath.sqrt, object()]), qualified=True, references=references
+    )
+    assert dropped == (set(), "st.nothing()")
+    assert len(references) == 2
+    imports, source = ghostwriter._spell(references, kept_imports, kept)
+    assert source == "st.just(sqrt)"
+    assert imports == {("math", "sqrt")}
+
+
+def test_repeated_union_member_supplies_one_branch_and_one_import():
+    imports, source = ghostwriter._valid_syntax_repr(
+        just(math.sqrt) | just(math.sqrt), qualified=True
     )
     assert source == "st.just(sqrt)"
     assert imports == {("math", "sqrt")}
+
+
+@pytest.mark.parametrize(
+    "values", [[math.sqrt, cmath.sqrt], [cmath.sqrt, math.sqrt], [math.sqrt, math.sqrt]]
+)
+def test_sampled_callbacks_sharing_a_name_keep_their_identity(values):
+    rebuilt = evaluate_strategy_source(st.sampled_from(values))
+    assert len(rebuilt.elements) == len(values)
+    assert all(a is b for a, b in zip(rebuilt.elements, values, strict=True))
+
+
+@pytest.mark.parametrize("values", [tuple(range(600)), (1, ..., 2)])
+def test_sampled_values_are_written_in_full(values):
+    assert evaluate_strategy_source(st.sampled_from(values)).elements == values
+
+
+@pytest.mark.parametrize("value", [list[int], dict[str, list[int]], int | None])
+def test_parametrised_type_value_keeps_its_arguments(value):
+    assert evaluate_strategy_source(just(value)).value == value
+
+
+def captures(held):
+    return lambda flag: held if flag else None
+
+
+@pytest.mark.parametrize(
+    "strategy, source, imports",
+    [
+        (
+            just(lambda value: fractions.Fraction(value)),
+            "st.just(lambda value: fractions.Fraction(value))",
+            {"fractions"},
+        ),
+        (
+            just(captures(fractions)),
+            "st.just(lambda flag: fractions if flag else None)",
+            {"fractions"},
+        ),
+        (
+            just(captures(st.fractions)),
+            "st.just(lambda flag: st.fractions if flag else None)",
+            set(),
+        ),
+        (
+            st.integers().map(captures(math.sqrt)),
+            "st.integers().map(lambda flag: sqrt if flag else None)",
+            {("math", "sqrt")},
+        ),
+    ],
+)
+def test_names_inside_a_lambda_are_written_from_what_they_hold(
+    strategy, source, imports
+):
+    assert ghostwriter._valid_syntax_repr(strategy, qualified=True) == (imports, source)
+
+
+OPERANDS_SEEN = []
+
+
+def records_operands(a=captures(fractions), b=captures(st.fractions)):
+    OPERANDS_SEEN.append((a(True), b(True)))
+    return 0
+
+
+def test_binary_operands_which_only_print_alike_stay_distinct():
+    OPERANDS_SEEN.clear()
+    source = ghostwriter.binary_operation(
+        records_operands, associative=False, commutative=True, identity=None
+    )
+    get_test_function(source)()
+    assert {held for pair in OPERANDS_SEEN for held in pair} == {
+        fractions,
+        st.fractions,
+    }
+
+
+def test_transformation_on_a_given_representation_keeps_its_import():
+    imports, source = ghostwriter._valid_syntax_repr(
+        st.sampled_from(enum.Flag).map(math.sqrt), qualified=True
+    )
+    assert source.endswith(".map(sqrt)")
+    assert ("math", "sqrt") in imports
+
+
+def takes_same_named_callbacks(first=math.sqrt, second=cmath.sqrt):
+    assert first is math.sqrt
+    assert second is cmath.sqrt
+
+
+def test_parameters_with_same_named_callbacks_stay_distinct():
+    get_test_function(ghostwriter.fuzz(takes_same_named_callbacks))()
+
+
+def test_nested_callbacks_sharing_a_name_stay_distinct():
+    values = [math.sqrt, cmath.sqrt]
+    rebuilt = evaluate_strategy_source(st.lists(st.sampled_from(values)))
+    elements = rebuilt.wrapped_strategy.element_strategy.elements
+    assert all(a is b for a, b in zip(elements, values, strict=True))
+
+
+def test_chained_callbacks_sharing_a_name_stay_distinct():
+    rebuilt = evaluate_strategy_source(st.integers().map(math.sqrt).map(cmath.sqrt))
+    outer = rebuilt.wrapped_strategy
+    assert outer.pack is cmath.sqrt
+    assert outer.mapped_strategy.pack is math.sqrt
 
 
 @pytest.mark.parametrize(
@@ -1009,6 +1176,43 @@ class ForwardRefA:
 
 
 T = TypeVar("T")
+
+
+def takes_object(x: object) -> None:
+    pass
+
+
+def takes_hashable(x: Hashable) -> None:
+    pass
+
+
+def takes_generator_of_type_variables(x: Generator[T, T, T]) -> None:
+    pass
+
+
+def takes_type_variable(x: T) -> T:
+    return x
+
+
+@pytest.mark.parametrize(
+    "func, strategy",
+    [
+        (takes_object, "st.from_type(object)"),
+        (takes_hashable, "st.from_type(Hashable)"),
+        # type variables are not exploited, so they are left out
+        (takes_generator_of_type_variables, "st.from_type(Generator)"),
+    ],
+)
+def test_annotation_whose_strategy_cannot_be_written_uses_from_type(func, strategy):
+    # The strategy these annotations resolve to has parts which cannot be
+    # written from the objects they hold; from_type() means the same thing.
+    source = ghostwriter.fuzz(func)
+    assert f"@given(x={strategy})" in source
+    get_test_function(source)
+
+
+def test_type_variable_parameter_generates_an_importable_test():
+    get_test_function(ghostwriter.fuzz(takes_type_variable))
 
 
 @pytest.mark.parametrize(

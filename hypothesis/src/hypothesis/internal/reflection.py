@@ -20,6 +20,8 @@ import textwrap
 import types
 import warnings
 from collections.abc import Callable, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import partial, wraps
 from inspect import Parameter, Signature
 from io import StringIO
@@ -274,7 +276,49 @@ def function_location(f: object) -> str | None:
         return None
 
 
+_leaf_description: ContextVar[Callable[[Any], str | None] | None] = ContextVar(
+    "_leaf_description", default=None
+)
+
+
+@contextmanager
+def leaf_descriptions(describe):
+    """Let ``describe(value)`` supply the text for each part a strategy prints.
+
+    While this is active, `nicerepr` and `get_pretty_function_description` ask
+    ``describe`` first, and print the value as usual if it returns None.
+    Strategies do not cache a representation produced this way.
+    """
+    token = _leaf_description.set(describe)
+    try:
+        yield
+    finally:
+        _leaf_description.reset(token)
+
+
+def describing_leaves() -> bool:
+    return _leaf_description.get() is not None
+
+
+def cached_repr(compute):
+    """Cache a strategy's ``__repr__``, except while its parts are being described."""
+
+    @wraps(compute)
+    def __repr__(self):
+        if describing_leaves():
+            return compute(self)
+        cached = getattr(self, "_cached_repr", None)
+        if cached is None:
+            cached = self._cached_repr = compute(self)
+        return cached
+
+    return __repr__
+
+
 def get_pretty_function_description(f: object) -> str:
+    describe = _leaf_description.get()
+    if describe is not None and (described := describe(f)) is not None:
+        return described
     # Anything which knows how to pretty-print itself knows better than we do -
     # e.g. the constant functions from st.functions(), which would otherwise
     # borrow the name of the function they imitate.  We skip classes, whose
@@ -304,6 +348,9 @@ def get_pretty_function_description(f: object) -> str:
 
 
 def nicerepr(v: Any) -> str:
+    describe = _leaf_description.get()
+    if describe is not None and (described := describe(v)) is not None:
+        return described
     if inspect.isfunction(v):
         return get_pretty_function_description(v)
     elif isinstance(v, type):

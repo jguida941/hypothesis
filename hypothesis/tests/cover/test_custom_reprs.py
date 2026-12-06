@@ -16,6 +16,7 @@ import re
 import pytest
 
 from hypothesis import Phase, given, settings, strategies as st
+from hypothesis.internal.reflection import leaf_descriptions
 from hypothesis.strategies._internal.lazy import unwrap_strategies
 
 
@@ -289,3 +290,76 @@ def test_invalid_call_syntax_falls_back_to_repr(snapshot):
         raise AssertionError
 
     assert _get_output(inner) == snapshot
+
+
+def named(value):
+    return [value]
+
+
+def describe_named(value):
+    return "LEAF" if value is named else None
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: st.integers().map(named),
+        lambda: (st.integers() | st.none()).map(named),
+        lambda: (st.integers() | st.none()).filter(named),
+        lambda: (st.integers() | st.none()).flatmap(named),
+        lambda: st.recursive(st.integers(), named),
+        lambda: st.sampled_from([named, 1]),
+        lambda: st.sampled_from([1, 2]).map(named),
+        lambda: st.builds(named, st.just(named), key=st.lists(st.just(named))),
+        lambda: st.sampled_from(re.RegexFlag).map(named),
+    ],
+)
+@pytest.mark.parametrize("printed_first", [True, False])
+def test_leaf_descriptions_are_used_and_never_cached(make, printed_first):
+    usual = repr(make())
+    assert "named" in usual
+    strategy = make()
+    if printed_first:
+        assert repr(strategy) == usual
+    with leaf_descriptions(describe_named):
+        assert repr(strategy) == usual.replace("named", "LEAF")
+    assert repr(strategy) == usual
+
+
+@pytest.mark.parametrize(
+    "parent",
+    [
+        lambda inner: inner.map(named),
+        lambda inner: inner.flatmap(named),
+        lambda inner: st.one_of(inner, st.text()),
+        lambda inner: st.lists(inner),
+        lambda inner: st.sets(inner),
+        lambda inner: st.frozensets(inner),
+        lambda inner: st.iterables(inner),
+        lambda inner: st.tuples(inner, inner),
+        lambda inner: st.dictionaries(inner, inner),
+        lambda inner: st.builds(named, inner),
+        lambda inner: st.builds(named, key=inner),
+        lambda inner: st.shared(inner),
+        lambda inner: st.shared(inner, key="key"),
+        lambda inner: st.recursive(inner, named),
+        lambda inner: st.text(alphabet=inner),
+        lambda inner: st.functions(like=named, returns=inner),
+    ],
+)
+def test_leaf_descriptions_are_asked_about_a_child_strategy(parent):
+    # Every strategy which prints a child must offer it to the callback; one
+    # which printed it with plain repr() would hide the child's own parts.
+    inner = st.integers() | st.none()
+    strategy = parent(inner)
+    usual = repr(strategy)
+    assert "one_of(integers(), none())" in usual
+    with leaf_descriptions(lambda value: "INNER" if value is inner else None):
+        assert repr(strategy) == usual.replace("one_of(integers(), none())", "INNER")
+    assert repr(strategy) == usual
+
+
+def test_leaf_descriptions_end_with_their_block():
+    with pytest.raises(ZeroDivisionError), leaf_descriptions(lambda value: 1 / 0):
+        repr(st.integers().map(named))
+    assert repr(st.integers().map(named)) == "integers().map(named)"

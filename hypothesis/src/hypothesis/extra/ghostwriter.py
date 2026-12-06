@@ -75,6 +75,7 @@ import ast
 import builtins
 import contextlib
 import enum
+import functools
 import inspect
 import os
 import re
@@ -105,22 +106,27 @@ import black
 from hypothesis import Verbosity, find, settings, strategies as st
 from hypothesis.errors import InvalidArgument, SmallSearchSpaceWarning
 from hypothesis.internal.compat import get_type_hints
-from hypothesis.internal.reflection import get_signature, is_mock
+from hypothesis.internal.reflection import (
+    get_pretty_function_description,
+    get_signature,
+    is_mock,
+    leaf_descriptions,
+    nicerepr,
+)
 from hypothesis.internal.validation import check_type
 from hypothesis.provisional import domains
-from hypothesis.strategies._internal.collections import ListStrategy
-from hypothesis.strategies._internal.core import BuildsStrategy
 from hypothesis.strategies._internal.deferred import DeferredStrategy
-from hypothesis.strategies._internal.flatmapped import FlatMapStrategy
-from hypothesis.strategies._internal.lazy import LazyStrategy, unwrap_strategies
+from hypothesis.strategies._internal.lazy import LazyStrategy
 from hypothesis.strategies._internal.misc import JustStrategy
 from hypothesis.strategies._internal.strategies import (
-    FilteredStrategy,
-    MappedStrategy,
     OneOfStrategy,
     SampledFromStrategy,
 )
-from hypothesis.strategies._internal.types import _global_type_lookup, is_generic_type
+from hypothesis.strategies._internal.types import (
+    _can_hash,
+    _global_type_lookup,
+    is_generic_type,
+)
 
 IMPORT_SECTION: Final = """
 # This test code was written by the `hypothesis.extra.ghostwriter` module
@@ -567,9 +573,9 @@ def _get_strategies(
             raise NotImplementedError("Expected to pass everything as kwargs")
 
         for k, v in strat.kwargs.items():
-            if k in hints and _valid_syntax_repr(v)[1] == "nothing()":
+            if k in hints and not _completely_written(v):
                 # e.g. from_type(Hashable) is OK but the unwrapped repr is not.
-                # We don't exploit typevars, so they're just clutter here.
+                # Type variables are not exploited, so they are only clutter here.
                 v = LazyStrategy(st.from_type, (_strip_typevars(hints[k]),), {})
             if k in given_strategies:
                 given_strategies[k] |= v
@@ -590,89 +596,6 @@ def _assert_eq(style: str, a: str, b: str) -> str:
     if a.isidentifier() and b.isidentifier():
         return f"assert {a} == {b}, ({a}, {b})"
     return f"assert {a} == {b}"
-
-
-def _imports_for_object(obj):
-    """Return the imports for `obj`, which may be empty for e.g. lambdas"""
-    if type(obj) is getattr(types, "UnionType", object()):
-        return {mod for mod, _ in set().union(*map(_imports_for_object, obj.__args__))}
-    if isinstance(obj, (re.Pattern, re.Match)):
-        return {"re"}
-    if isinstance(obj, st.SearchStrategy):
-        return _imports_for_strategy(obj)
-    if isinstance(obj, getattr(sys.modules.get("numpy"), "dtype", ())):
-        return {("numpy", "dtype")}
-    try:
-        if is_generic_type(obj):
-            if isinstance(obj, TypeVar):  # pragma: no cover
-                # A bare TypeVar is `is_generic_type()` only on Python <= 3.11,
-                # where TypeVar instances are `typing._Final` subclasses; since
-                # 3.12 reimplemented TypeVar in C this branch is unreachable.
-                return {(obj.__module__, obj.__name__)}
-            with contextlib.suppress(Exception):
-                return set().union(*map(_imports_for_object, obj.__args__))
-        if (not callable(obj)) or obj.__name__ == "<lambda>":
-            return set()
-        name = _get_qualname(obj).split(".")[0]
-        return {(_get_module(obj), name)}
-    except Exception:
-        return set()
-
-
-def _imports_for_strategy(strategy):
-    # If we have a lazy from_type strategy, because unwrapping it gives us an
-    # error or invalid syntax, import that type and we're done.
-    if isinstance(strategy, LazyStrategy):
-        imports = {
-            imp
-            for arg in set(strategy._LazyStrategy__args)
-            | set(strategy._LazyStrategy__kwargs.values())
-            for imp in _imports_for_object(_strip_typevars(arg))
-        }
-        if re.match(r"from_(type|regex)\(", repr(strategy)):
-            return imports
-        elif _get_module(strategy.function).startswith("hypothesis.extra."):
-            module = _get_module(strategy.function).replace("._array_helpers", ".numpy")
-            return {(module, strategy.function.__name__)} | imports
-
-    imports = set()
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", SmallSearchSpaceWarning)
-        strategy = unwrap_strategies(strategy)
-
-    # Get imports for s.map(f), s.filter(f), s.flatmap(f), including both s and f
-    if isinstance(strategy, MappedStrategy):
-        imports |= _imports_for_strategy(strategy.mapped_strategy)
-        imports |= _imports_for_object(strategy.pack)
-    if isinstance(strategy, FilteredStrategy):
-        imports |= _imports_for_strategy(strategy.filtered_strategy)
-        for f in strategy.flat_conditions:
-            imports |= _imports_for_object(f)
-    if isinstance(strategy, FlatMapStrategy):
-        imports |= _imports_for_strategy(strategy.base)
-        imports |= _imports_for_object(strategy.expand)
-
-    # recurse through one_of to handle e.g. from_type(Optional[Foo])
-    if isinstance(strategy, OneOfStrategy):
-        for s in strategy.element_strategies:
-            imports |= _imports_for_strategy(s)
-
-    # get imports for the target of builds(), and recurse into the argument strategies
-    if isinstance(strategy, BuildsStrategy):
-        imports |= _imports_for_object(strategy.target)
-        for s in strategy.args:
-            imports |= _imports_for_strategy(s)
-        for s in strategy.kwargs.values():
-            imports |= _imports_for_strategy(s)
-
-    if isinstance(strategy, SampledFromStrategy):
-        for obj in strategy.elements:
-            imports |= _imports_for_object(obj)
-
-    if isinstance(strategy, ListStrategy):
-        imports |= _imports_for_strategy(strategy.element_strategy)
-
-    return imports
 
 
 class _SourceEdits:
@@ -785,15 +708,293 @@ def _clean_strategy_repr(r):
     return source.apply(source.edits)
 
 
-def _valid_syntax_repr(strategy, *, qualified=False):
-    prefix = "st." if qualified else ""
+_LITERAL_TYPES = (int, float, complex, str, bytes, bool, type(None), EllipsisType)
+
+
+def _reference(obj, references):
+    """Return a placeholder for ``obj`` itself, or None if no import yields it.
+
+    A display name is only a spelling.  This is checked: importing the recorded
+    path gives back this exact object.  How it is spelled is decided later, by
+    `_spell`, once every reference in the test is known.
+    """
+    if isinstance(obj, types.ModuleType):
+        path = (obj.__name__, None)
+    else:
+        try:
+            module = _get_module(obj)
+            qualname = getattr(obj, "__qualname__", None) or obj.__name__
+            found = functools.reduce(getattr, qualname.split("."), sys.modules[module])
+        except Exception:
+            return None
+        if found is not obj and not (
+            isinstance(obj, types.MethodType) and found == obj
+        ):
+            return None
+        if obj is _can_hash:
+            return None  # removed by name, as before
+        if module.startswith("hypothesis.strategies") and qualname in st.__all__:
+            module = "hypothesis.strategies"  # written through the `st` alias
+        path = (module, qualname)
+    for name, (known, *_) in references.items():
+        if known is obj:
+            return name
+    name = f"_ghostwriter_reference_{len(references)}_"
+    references[name] = (obj, *path)
+    return name
+
+
+def _spell(references, imports, source, prefix="st."):
+    """Write each reference by its short name, unless that would be ambiguous."""
+    used = {name: ref for name, ref in references.items() if name in source}
+    owners = defaultdict(set)
+    for _, module, qualname in used.values():
+        if module != "hypothesis.strategies":
+            root = (qualname or module).partition(".")[0]
+            owners[root].add((module, qualname is None))
+    imports = set(imports)
+    for name, (_, module, qualname) in used.items():
+        root = (qualname or module).partition(".")[0]
+        if qualname is None:
+            imports.add(module)
+            text = module
+        elif module == "builtins":
+            text = qualname
+        elif module == "hypothesis.strategies":
+            text = prefix + qualname
+        elif len(owners[root]) == 1:
+            imports.add((module, root))
+            text = qualname
+        else:
+            imports.add(module)
+            text = f"{module}.{qualname}"
+        source = source.replace(name, text)
+    return imports, source
+
+
+def _type_source(value, references):
+    """Return source for a typing object whose own repr rebuilds it, or None."""
+    text = repr(value)
     try:
-        return _strategy_repr(strategy, prefix)
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+    allowed = (
+        ast.Expression,
+        ast.Name,
+        ast.Attribute,
+        ast.Subscript,
+        ast.BinOp,
+        ast.BitOr,
+        ast.Tuple,
+        ast.List,
+        ast.Constant,
+        ast.Load,
+    )
+    names = [node for node in ast.walk(tree) if isinstance(node, ast.Name)]
+    modules = {
+        n.id for n in names if n.id in sys.modules and not hasattr(builtins, n.id)
+    }
+    try:
+        assert all(isinstance(node, allowed) for node in ast.walk(tree))
+        rebuilt = eval(text, {name: sys.modules[name] for name in modules})
+    except Exception:
+        return None
+    if type(rebuilt) is not type(value) or rebuilt != value:
+        return None
+    edits = _SourceEdits(text)
+    for node in names:
+        if node.id in modules:
+            placeholder = _reference(sys.modules[node.id], references)
+            edits.replace(edits.start(node), edits.end(node), placeholder)
+    return edits.render(tree)
+
+
+def _lambda_source(function, references):
+    """Return a lambda's source with its free names written from what they hold.
+
+    The printed source says where each name is used; the function itself says
+    which object the name denotes, in its globals or its closure.
+    """
+    if not (inspect.isfunction(function) and function.__name__ == "<lambda>"):
+        return None
+    text = get_pretty_function_description(function)
+    try:
+        tree = ast.parse(text, mode="eval")
+        closure = inspect.getclosurevars(function)
+    except (SyntaxError, ValueError, TypeError):
+        return None
+    held = {**closure.globals, **closure.nonlocals}
+    edits = _SourceEdits(text)
+    for node, bound in _scoped_nodes(tree):
+        if isinstance(node, ast.Name) and node.id in held and node.id not in bound:
+            reference = _reference(held[node.id], references)
+            if reference is not None and isinstance(node.ctx, ast.Load):
+                edits.replace(edits.start(node), edits.end(node), reference)
+    return edits.render(tree)
+
+
+def _value_source(value, references):
+    """Return source built from a known value itself, or None."""
+    kind = type(value)
+    if kind is float and (value != value or value in (float("inf"), float("-inf"))):
+        return f"float({str(value)!r})"
+    if kind in _LITERAL_TYPES:
+        return "..." if value is ... else repr(value)
+    if kind in (tuple, list) or (kind in (set, frozenset, dict) and value):
+        entries = value.items() if kind is dict else ((item,) for item in value)
+        parts = [
+            [_value_source(part, references) for part in entry] for entry in entries
+        ]
+        if any(source is None for entry in parts for source in entry):
+            return None
+        body = ", ".join(": ".join(entry) for entry in parts)
+        if kind is tuple:
+            return f"({body}{',' * (len(parts) == 1)})"
+        if kind is list:
+            return f"[{body}]"
+        return f"frozenset({{{body}}})" if kind is frozenset else f"{{{body}}}"
+    if isinstance(value, enum.Enum) and getattr(kind, value.name or "", None) is value:
+        owner = _reference(kind, references)
+        return owner and f"{owner}.{value.name}"
+    if isinstance(value, functools.partial):
+        parts = [_value_source(v, references) for v in (value.func, *value.args)]
+        parts += [
+            (source := _value_source(v, references)) and f"{k}={source}"
+            for k, v in value.keywords.items()
+        ]
+        if None in parts:
+            return None
+        return f"{_reference(functools, references)}.partial({', '.join(parts)})"
+    found = _reference(value, references)
+    if found is None and (
+        isinstance(value, (types.GenericAlias, types.UnionType))
+        or kind.__module__ == "typing"
+    ):
+        found = _type_source(value, references)
+    if found is not None or callable(value):
+        return found
+    # A value whose repr calls its own type, or starts from that type's module.
+    text = nicerepr(value)
+    try:
+        root = ast.parse(text, mode="eval").body
+    except SyntaxError:
+        return None
+    while isinstance(root, (ast.Call, ast.Attribute)):
+        root = root.func if isinstance(root, ast.Call) else root.value
+    if not (isinstance(root, ast.Name) and text.startswith(root.id)):
+        return None
+    owner = None
+    named = [base for base in kind.__mro__ if base.__name__ == root.id]
+    if named:
+        owner = _reference(named[0], references)
+    elif root.id == kind.__module__ and root.id in sys.modules:
+        owner = _reference(sys.modules[root.id], references)
+    return owner and owner + text[len(root.id) :]
+
+
+def _leaf(leaves, value):
+    """Name one part a strategy prints, to be written from the object afterwards."""
+    name = f"_ghostwriter_leaf_{id(leaves)}_{len(leaves)}_"
+    leaves[name] = value
+    return name
+
+
+def _finite_structure(strategy):
+    """Return ``(imports, repr, leaves)`` for a finite strategy, element by element.
+
+    The display repr abbreviates long collections, and neither it nor a name can
+    tell apart distinct objects which are printed alike.
+    """
+    leaves = {}
+    kind = type(strategy.elements[0])
+    if strategy.force_repr == f"sampled_from({kind.__module__}.{kind.__name__})":
+        # every member of an enum, which is how that representation is given
+        r = f"sampled_from({_leaf(leaves, kind)})"
+    elif strategy.force_repr is not None:
+        r = strategy.force_repr
+    elif isinstance(strategy, JustStrategy):
+        r = (
+            "none()"
+            if strategy.value is None
+            else f"just({_leaf(leaves, strategy.value)})"
+        )
+    else:
+        elements = [_leaf(leaves, value) for value in strategy.elements]
+        opening, closing = strategy.force_repr_braces or ("(", ")")
+        comma = "," * (len(elements) == 1 and opening == "(")
+        r = f"sampled_from({opening}{', '.join(elements)}{comma}{closing})"
+    for name, f, _ in strategy._transformations:
+        r += f".{name}({_leaf(leaves, f)})"
+    return set(), r, leaves
+
+
+def _structure(strategy):
+    """Return ``(imports, repr, leaves)``: the strategy's own repr of its structure.
+
+    Each part the strategy prints is replaced by a named leaf, so that the repr
+    says where every object goes without deciding how to spell it.
+    """
+    leaves, imports = {}, set()
+    function = getattr(strategy, "function", None)
+
+    def describe(value):
+        if type(value) in _LITERAL_TYPES:
+            return None
+        if value is function:
+            module = _get_module(value).replace("._array_helpers", ".numpy")
+            public = getattr(sys.modules.get(module), value.__name__, None)
+            if not module.startswith("hypothesis.strategies") and (
+                public is not None and inspect.unwrap(public) is value
+            ):
+                imports.add((module, value.__name__))
+            return None
+        if type(value) in (tuple, list, dict) and value:
+            entries = value.items() if type(value) is dict else ((v,) for v in value)
+            body = ", ".join(
+                ": ".join(describe(part) or nicerepr(part) for part in entry)
+                for entry in entries
+            )
+            if type(value) is tuple:
+                return f"({body}{',' * (len(value) == 1)})"
+            return f"[{body}]" if type(value) is list else f"{{{body}}}"
+        return _leaf(leaves, value)
+
+    with leaf_descriptions(describe):
+        return imports, repr(strategy), leaves
+
+
+def _valid_syntax_repr(strategy, *, qualified=False, references=None, unwritten=None):
+    prefix = "st." if qualified else ""
+    shared = references is not None
+    references = references if shared else {}
+    unwritten = [] if unwritten is None else unwritten
+    try:
+        imports, source = _strategy_repr(strategy, prefix, references, unwritten)
     except (SyntaxError, RecursionError, InvalidArgument):
         return set(), f"{prefix}nothing()"
+    # A caller which merges several expressions spells their references together.
+    if shared:
+        return imports, source
+    return _spell(references, imports, source, prefix)
 
 
-def _strategy_repr(strategy, prefix):
+def _completely_written(strategy):
+    """Whether every part of the strategy is written from the object it holds.
+
+    A part shown only by its display representation may not be bound, or may be
+    bound to something else, in the generated test.
+    """
+    unwritten: list = []
+    source = _valid_syntax_repr(strategy, unwritten=unwritten)[1]
+    return source != "nothing()" and not unwritten
+
+
+def _imports_for_strategy(strategy):
+    return _valid_syntax_repr(strategy)[0]
+
+
+def _strategy_repr(strategy, prefix, references, unwritten):
     # Some callers already supply source, such as the shared operands variable.
     if isinstance(strategy, str):
         return set(), _st_strategy_names(strategy) if prefix else strategy
@@ -813,7 +1014,9 @@ def _strategy_repr(strategy, prefix):
                 continue
             # Qualify each branch before comparing its source. Two callbacks
             # with identical spelling can refer to different objects.
-            branch_imports, source = _strategy_repr(branch, prefix)
+            branch_imports, source = _strategy_repr(
+                branch, prefix, references, unwritten
+            )
             sources.setdefault(source, branch_imports)
         imports = set().union(*sources.values())
         if len(sources) > 1:
@@ -827,14 +1030,31 @@ def _strategy_repr(strategy, prefix):
     # Return a syntactically-valid strategy repr, including fixing some
     # strategy reprs and replacing invalid syntax reprs with `"nothing()"`.
     # String-replace to hide the special case in from_type() for Decimal('snan')
-    r = repr(strategy)
+    finite = isinstance(strategy, SampledFromStrategy)
+    imports, r, leaves = (_finite_structure if finite else _structure)(strategy)
+    # A leaf with no checked source is shown as it always was, before the checks
+    # below; checked sources are substituted afterwards, so they stay verbatim.
+    checked = {}
+    for name, value in leaves.items():
+        if isinstance(value, st.SearchStrategy):
+            more, checked[name] = _strategy_repr(value, prefix, references, unwritten)
+            imports |= more
+        elif (found := _value_source(value, references)) is not None:
+            checked[name] = found
+        elif (found := _lambda_source(value, references)) is not None:
+            r = r.replace(name, found)
+        else:
+            if value is not _can_hash:  # removed by name below, never written
+                unwritten.append(value)
+            display = get_pretty_function_description if finite else nicerepr
+            r = r.replace(name, display(value))
     if "<unknown>" in r or ".filter(_can_hash)" in r:
         r = _clean_strategy_repr(r)
     compile(r, "<string>", "eval")
-    # Finally, try to work out the imports we need for builds(), .map(),
-    # .filter(), and .flatmap() to work without NameError
-    imports = {i for i in _imports_for_strategy(strategy) if i[1] in r}
-    return imports, _st_strategy_names(r, strategy) if prefix else r
+    source = _st_strategy_names(r, strategy) if prefix else r
+    for name, part in checked.items():
+        source = source.replace(name, part)
+    return imports, source
 
 
 # When we ghostwrite for a module, we want to treat that as the __module__ for
@@ -1067,12 +1287,15 @@ def _make_test_body(
                 f"Can't write a property-based test for {names}, "
                 "because there are no arguments to generate."
             )
+        references = {}
         reprs = [
-            ((k, *_valid_syntax_repr(v, qualified=True)))
+            (k, *_valid_syntax_repr(v, qualified=True, references=references))
             for k, v in given_strategies.items()
         ]
-        imports = imports.union(*(imp for _, imp, _ in reprs))
         given_args = ", ".join(f"{k}={source}" for k, _, source in reprs)
+        imports, given_args = _spell(
+            references, imports.union(*(imp for _, imp, _ in reprs)), given_args
+        )
 
     if except_:
         # Convert to strings, either builtin names or qualified names.
@@ -2029,7 +2252,14 @@ def _make_binop_body(
 ) -> tuple[ImportSet, str]:
     strategies = _get_strategies(func)
     operands, b = (strategies.pop(p) for p in list(_get_params(func))[:2])
-    if repr(operands) != repr(b):
+    # Two operands are the same strategy only if they are written the same way
+    # from the objects they hold; their display representations can coincide.
+    references = {}
+    written = [
+        _valid_syntax_repr(s, qualified=True, references=references)[1]
+        for s in (operands, b)
+    ]
+    if written[0] != written[1]:
         operands |= b
     operands_name = func.__name__ + "_operands"
 

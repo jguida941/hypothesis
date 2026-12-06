@@ -19,6 +19,7 @@ from hypothesis.internal.conjecture.data import ConjectureData
 from hypothesis.internal.reflection import (
     convert_keyword_arguments,
     convert_positional_arguments,
+    describing_leaves,
     get_pretty_function_description,
     repr_call,
 )
@@ -166,11 +167,15 @@ class LazyStrategy(SearchStrategy[Ex]):
         w.validate()
 
     def __repr__(self) -> str:
-        if self.__representation is None:
-            self.__representation = self.__call_repr() + "".join(
+        describing = describing_leaves()
+        if self.__representation is None or describing:
+            representation = self.__call_repr() + "".join(
                 f".{method}({get_pretty_function_description(fn)})"
                 for method, fn, _ in self._transformations
             )
+            if describing:
+                return representation
+            self.__representation = representation
         return self.__representation
 
     def __call_repr(self) -> str:
