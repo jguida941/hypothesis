@@ -31,15 +31,17 @@ jobs:
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
           root=fork_checks/records/native-archives
           mkdir -p "$root"
+          printf '*.zip binary\n' > "$root/.gitattributes"
+          : > "$root/artifacts.txt"
           while read -r run id digest bytes name; do
             target="$root/$run/$id.zip"
             mkdir -p "$(dirname "$target")"
-            test ! -e "$target"
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$target"
             printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
             test "$(wc -c < "$target")" -eq "$bytes"
             python3 -m zipfile -t "$target"
             printf '%s %s %s %s %s\n' "$run" "$id" "$digest" "$bytes" "$name" >> "$root/artifacts.txt"
+            test "$(git check-attr text -- "$target")" = "$target: text: unset"
           done <<'ARTIFACTS'
           47595499355 15964602434 77c20f56ef5db947593f8d0fcbbb922787a933eae3dbeb78f0782bc8e06953e7 34671 fork-comparison-1-python-3.14
           47595499355 15963749198 26f515ae551e7161a43aa58130aa765d6c1e088b1c174c1514af45769a5a65cf 33386 fork-comparison-1-python-3.12
@@ -61,7 +63,19 @@ jobs:
           47600297685 15967141355 ac90eb198c16c0e6bad1c103fbd7ef2cfd23b111e5faba2c54c7a3de89c42a89 42190 qual-001-3.15
           ARTIFACTS
           git add -- "$root"
+          while read -r run id digest bytes name; do
+            target="$root/$run/$id.zip"
+            test "$(git cat-file -s ":$target")" -eq "$bytes"
+            actual="$(git show ":$target" | sha256sum | cut -d' ' -f1)"
+            test "$actual" = "$digest"
+            printf 'Staged archive %s %s verified\n' "$id" "$actual"
+          done < "$root/artifacts.txt"
           git diff --cached --stat
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain original comparison and native qualification artifacts (#13)'
+          while read -r run id digest bytes name; do
+            target="$root/$run/$id.zip"
+            test "$(git cat-file -s "HEAD:$target")" -eq "$bytes"
+            test "$(git show "HEAD:$target" | sha256sum | cut -d' ' -f1)" = "$digest"
+          done < "$root/artifacts.txt"
           git push origin "HEAD:refs/heads/$branch"
           printf 'Archived commit: %s\n' "$(git rev-parse HEAD)"
