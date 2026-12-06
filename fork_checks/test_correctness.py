@@ -1357,3 +1357,228 @@ def test_GW_020_type_value_controls(default_value_cases):
 def test_GW_021_partial_default(default_value_cases):
     check_forms(check_value_default,
                 value_default_cases(default_value_cases, ("partial_callback",)))
+
+
+@pytest.fixture
+def container_strategy_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_container_strategy_cases", '''\
+import functools
+import operator
+from dataclasses import dataclass
+from typing import NewType
+from hypothesis import strategies as st
+
+CALLS = []
+
+
+@dataclass(frozen=True)
+class Payload:
+    number: int
+
+
+def record(name, value, valid, nonempty=True):
+    CALLS.append({"name": name, "repr": repr(value)[:180],
+                  "matches": bool(valid), "nonempty": bool(nonempty)})
+    assert valid, ("unexpected value", name, value)
+
+
+def direct(value: Payload):
+    record("direct", value, type(value) is Payload)
+
+
+def list_values(value: list[Payload]):
+    record("list_values", value, type(value) is list
+           and all(type(x) is Payload for x in value), value)
+
+
+def tuple_fixed(value: tuple[Payload, int]):
+    record("tuple_fixed", value, type(value) is tuple and len(value) == 2
+           and type(value[0]) is Payload and type(value[1]) is int)
+
+
+def tuple_variable(value: tuple[Payload, ...]):
+    record("tuple_variable", value, type(value) is tuple
+           and all(type(x) is Payload for x in value), value)
+
+
+def dict_values(value: dict[str, Payload]):
+    record("dict_values", value, type(value) is dict
+           and all(type(k) is str and type(v) is Payload for k, v in value.items()), value)
+
+
+def dict_keys(value: dict[Payload, int]):
+    record("dict_keys", value, type(value) is dict
+           and all(type(k) is Payload and type(v) is int for k, v in value.items()), value)
+
+
+def set_values(value: set[Payload]):
+    record("set_values", value, type(value) is set
+           and all(type(x) is Payload for x in value), value)
+
+
+def frozenset_values(value: frozenset[Payload]):
+    record("frozenset_values", value, type(value) is frozenset
+           and all(type(x) is Payload for x in value), value)
+
+
+def tuple_plain(value: tuple[int, str]):
+    record("tuple_plain", value, type(value) is tuple and len(value) == 2
+           and type(value[0]) is int and type(value[1]) is str)
+
+
+def dict_plain(value: dict[str, int]):
+    record("dict_plain", value, type(value) is dict
+           and all(type(k) is str and type(v) is int for k, v in value.items()), value)
+
+
+TupleAlias = NewType("TupleAlias", tuple)
+DictAlias = NewType("DictAlias", dict)
+FixedAlias = NewType("FixedAlias", dict)
+NamedFilter = NewType("NamedFilter", int)
+PartialFilter = NewType("PartialFilter", int)
+MappedAlias = NewType("MappedAlias", Payload)
+FlatMappedAlias = NewType("FlatMappedAlias", Payload)
+
+
+def tuple_registered(value: TupleAlias):
+    record("tuple_registered", value, type(value) is tuple and len(value) == 1
+           and type(value[0]) is Payload)
+
+
+def dict_registered(value: DictAlias):
+    record("dict_registered", value, type(value) is dict and len(value) == 1
+           and all(type(k) is str and type(v) is Payload for k, v in value.items()))
+
+
+def fixed_registered(value: FixedAlias):
+    record("fixed_registered", value, type(value) is dict and set(value) == {"item"}
+           and type(value["item"]) is Payload)
+
+
+def positive(x):
+    return x > 0
+
+
+def named_filter(value: NamedFilter):
+    record("named_filter", value, type(value) is int and value > 0)
+
+
+def partial_filter(value: PartialFilter):
+    record("partial_filter", value, type(value) is int and value > 0)
+
+
+def make_payload(x):
+    return Payload(x)
+
+
+def flat_payload(x):
+    return st.builds(Payload, number=st.just(x))
+
+
+def mapped(value: MappedAlias):
+    record("mapped", value, type(value) is Payload)
+
+
+def flatmapped(value: FlatMappedAlias):
+    record("flatmapped", value, type(value) is Payload)
+
+
+def add_payload(value, *, item):
+    return value + item.number
+
+
+def bound_partial(value=functools.partial(add_payload, item=Payload(2))):
+    record("bound_partial", value, type(value) is functools.partial
+           and value.func is add_payload and type(value.keywords["item"]) is Payload
+           and value.keywords["item"] == Payload(2) and value(3) == 5)
+
+def register():
+    for type_, strategy in (
+        (TupleAlias, st.tuples(st.builds(Payload, number=st.integers()))),
+        (DictAlias, st.dictionaries(st.just("item"), st.builds(Payload, number=st.integers()),
+                                    min_size=1, max_size=1)),
+        (FixedAlias, st.fixed_dictionaries({"item": st.builds(Payload, number=st.integers())})),
+        (NamedFilter, st.integers(-3, 3).filter(positive)),
+        (PartialFilter, st.integers(-3, 3).filter(functools.partial(operator.lt, 0))),
+        (MappedAlias, st.integers().map(make_payload)),
+        (FlatMappedAlias, st.integers().flatmap(flat_payload)),
+    ):
+        st.register_type_strategy(type_, strategy)
+''')
+    # Registrations belong only to this fixture; restore them after each test.
+    with mock.patch.dict(_global_type_lookup):
+        module.register()
+        yield module
+    st.from_type.__clear_cache()
+
+
+def check_container_strategy(style, module, name, require_nonempty=True):
+    import typing
+    from hypothesis import find
+
+    func = getattr(module, name)
+    module.CALLS.clear()
+    annotation = typing.get_type_hints(func)["value"]
+    strategy = st.from_type(annotation)
+    value = find(strategy, lambda x: True, settings=settings(
+        database=None, derandomize=True, max_examples=100, deadline=None))
+    func(value)
+    assert module.CALLS and all(row["matches"] for row in module.CALLS)
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.fuzz(func, style=style, annotate=False))
+    assert module.CALLS and all(row["matches"] for row in module.CALLS)
+    if require_nonempty:
+        assert any(row["nonempty"] for row in module.CALLS), name
+
+
+def container_cases(module, names):
+    return [(name, (module, name)) for name in names]
+
+
+def test_GW_022_container_imports(container_strategy_cases):
+    check_forms(check_container_strategy, container_cases(container_strategy_cases, (
+        "tuple_fixed", "dict_values", "tuple_registered", "dict_registered",
+    )))
+
+
+def test_GW_022_container_controls(container_strategy_cases):
+    check_forms(check_container_strategy, container_cases(container_strategy_cases, (
+        "direct", "list_values", "tuple_variable", "dict_keys", "set_values",
+        "frozenset_values", "tuple_plain", "dict_plain",
+    )))
+
+
+def test_GW_023_fixed_dictionary(container_strategy_cases):
+    check_forms(check_container_strategy,
+                container_cases(container_strategy_cases, ("fixed_registered",)))
+
+
+def test_GW_024_named_filter(container_strategy_cases):
+    check_forms(check_container_strategy,
+                container_cases(container_strategy_cases, ("named_filter",)))
+
+
+def test_GW_024_callback_controls(container_strategy_cases):
+    check_forms(check_container_strategy,
+                container_cases(container_strategy_cases, ("mapped", "flatmapped")))
+
+
+def test_GW_021_partial_filter(container_strategy_cases):
+    check_forms(check_container_strategy,
+                container_cases(container_strategy_cases, ("partial_filter",)))
+
+
+def check_bound_partial(style, module):
+    module.CALLS.clear()
+    module.bound_partial()
+    assert module.CALLS and all(row["matches"] for row in module.CALLS)
+    module.CALLS.clear()
+    run_registered_generated(ghostwriter.fuzz(
+        module.bound_partial, style=style, annotate=False))
+    assert module.CALLS and all(row["matches"] for row in module.CALLS)
+
+
+def test_GW_021_partial_keyword_value(container_strategy_cases):
+    check_forms(check_bound_partial, [("bound_keyword", (container_strategy_cases,))])

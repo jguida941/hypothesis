@@ -275,5 +275,40 @@
     "issue": 28,
     "role": "defect",
     "title": "Partial callable default imports"
+  },
+  "test_GW_022_container_imports": {
+    "issue": 29,
+    "role": "defect",
+    "title": "Container strategy child imports"
+  },
+  "test_GW_022_container_controls": {
+    "issue": 29,
+    "role": "control",
+    "title": "Container strategy controls"
+  },
+  "test_GW_023_fixed_dictionary": {
+    "issue": 30,
+    "role": "defect",
+    "title": "Registered fixed dictionary generation"
+  },
+  "test_GW_024_named_filter": {
+    "issue": 31,
+    "role": "defect",
+    "title": "Named filter dependency"
+  },
+  "test_GW_024_callback_controls": {
+    "issue": 31,
+    "role": "control",
+    "title": "Map and flatmap controls"
+  },
+  "test_GW_021_partial_filter": {
+    "issue": 28,
+    "role": "defect",
+    "title": "Partial filter dependencies"
+  },
+  "test_GW_021_partial_keyword_value": {
+    "issue": 28,
+    "role": "defect",
+    "title": "Partial bound keyword dependency"
   }
 }

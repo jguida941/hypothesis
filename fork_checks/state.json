@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 22,
+  "revision": 23,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Register #28-#31 container and filter cases from run 47616757272. Confirm fixed-dictionary generation traceback and optimized versus retained filter dependencies. Preserve the separate Python 3.15 Base64 case, original artifacts at 2d676958 and #15 branch hold. Keep upstream 4667e406 and product f43fb15a unchanged. Complete #17 measurements before production changes; #13 and #11 remain open.",
+  "next_action": "Review paired results for #28-#31 added cases. Confirm fixed-dictionary traceback and optimized versus retained filter dependencies. Preserve original archives, separate Python 3.15 Base64 case, frozen upstream/product, and #15 branch hold. Complete #17 measurements before production changes; #13 and #11 remain open.",
   "next_issue": 11,
   "comparison_run": "47616701638"
 }
