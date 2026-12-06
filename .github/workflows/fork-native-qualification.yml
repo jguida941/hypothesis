@@ -1,4 +1,4 @@
-name: Ghostwriter constructor observations
+name: Retain comparison artifacts
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -6,55 +6,88 @@ on:
       - '.github/workflows/fork-native-qualification.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
-  observe:
+  record:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.14']
-    timeout-minutes: 15
-    env:
-      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
-      CANDIDATE: f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '${{ github.sha }}'
+          ref: '07e96404ae057335ba5e82c66417c8e727d76f8e'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '${{ matrix.python }}'
-      - name: Build matched distributions and execute generated tests
+          python-version: '3.12'
+      - name: Verify and record original artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/seed-probe"
-          mkdir -p "$root/evidence"
-          cp fork_checks/probes/ghostwriter_constructor_probe.py "$root/"
-          cp "$root/ghostwriter_constructor_probe.py" "$root/evidence/"
-          git worktree add --detach "$root/baseline" "$BASELINE"
-          git worktree add --detach "$root/candidate" "$CANDIDATE"
-          python -m venv "$root/common"
-          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" pytest sortedcontainers 'maturin>=1.9.4,<2'
-          "$root/common/bin/python" -m pip freeze > "$root/evidence/common-dependencies.txt"
-          for side in baseline candidate; do
-            git -C "$root/$side" rev-parse HEAD > "$root/evidence/$side-revision.txt"
-            venv="$root/$side-env"
-            python -m venv "$venv"
-            "$venv/bin/python" -m pip install -r "$root/evidence/common-dependencies.txt"
-            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$root/evidence/$side-build.log"
-            "$venv/bin/python" -m pip freeze > "$root/evidence/$side-freeze.txt"
-            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_constructor_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
-          done
-          diff -u <(grep -vi '^hypothesis' "$root/evidence/baseline-freeze.txt") <(grep -vi '^hypothesis' "$root/evidence/candidate-freeze.txt")
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ghostwriter-constructor-observations-${{ matrix.python }}
-          path: '${{ runner.temp }}/seed-probe/evidence/'
-          if-no-files-found: error
-          retention-days: 90
+          python3 -B - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import zipfile
+          
+          rows = json.loads("[[47622882119,15976252640,\"3d6da8c4acd0ba2d08be9c7419f44c6afbfa320a21db1033de9fb77b15cbc8c3\",101619,\"fork-comparison-1-python-3.12\",\"4e04c3f37f4b72cb482592c4203878c96ec725f8\"],[47622882119,15976666101,\"955131b3439dcf8d5ff850d148b773778dd8fdad22fb6b958074006d41bace0d\",104506,\"fork-comparison-1-python-3.14\",\"927c1df9e4a68eed90481659fb00f3df8cf6e370\"],[47623079444,15976840709,\"87c123a98b9e25b8f903417a0ef9ab6c46d8f57492fdfda3861c4d7fd9d21d30\",18497,\"ghostwriter-constructor-observations-3.12\",\"e382b24efb0942dfa29f9626daaf3bfd6d59e27e\"],[47623079444,15976352632,\"bce8d4a0108c96048d1b8aaf37ccc75f16becd5e0e98e5037b4a60c08d367635\",19116,\"ghostwriter-constructor-observations-3.14\",\"8cb6f50f4996ed7bc53fdf6cfdd4018a00725deb\"],[47623175979,15976830956,\"e3651935e26aaea3a7aebc4741cff257142b8e11511bb663eaace5e34603f2fe\",99013,\"fork-comparison-1-python-3.12\",\"c99c9d45b247686df726c8a35f62696fe1b782e8\"],[47623175979,15976700912,\"9c2c40b17279785bb98b011d047ca0b585d0bedf9f8fd9060c229b669aaa89b9\",101876,\"fork-comparison-1-python-3.14\",\"70775d13de8eba6625c172eb2630b5aa84274335\"]]")
+          record = Path("fork_checks/records/comparisons/47623175979")
+          state_path = Path("fork_checks/state.json")
+          with tempfile.TemporaryDirectory() as scratch:
+              folder = Path(scratch)
+              archives = []
+              for run, artifact, sha, length, name, blob in rows:
+                  path = folder / f"{artifact}.zip"
+                  subprocess.run([
+                      "curl", "--fail", "--silent", "--show-error", "--location",
+                      "-H", "Accept: application/vnd.github+json",
+                      "-H", "Authorization: Bearer " + os.environ["GH_TOKEN"],
+                      "-o", str(path),
+                      f"https://api.github.com/repos/jguida941/hypothesis/actions/artifacts/{artifact}/zip",
+                  ], check=True)
+                  raw = path.read_bytes()
+                  assert len(raw) == length and hashlib.sha256(raw).hexdigest() == sha, artifact
+                  assert hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() == blob, artifact
+                  with zipfile.ZipFile(path) as z:
+                      assert z.testzip() is None
+                      if run == 47623175979:
+                          report_path = folder / f"{artifact}-comparison.json"
+                          report_path.write_bytes(z.read("comparison.json"))
+                  archives.append((f"fork_checks/records/native-archives/{run}/{artifact}.zip", raw))
+              subprocess.run([
+                  "python3", "-B", "fork_checks/project.py", "record", "--run", "47623175979",
+                  "--baseline", "4667e406e2370db04d307f569294e02ed985a59b",
+                  "--candidate", "07e96404ae057335ba5e82c66417c8e727d76f8e",
+                  "--report", "3.12", "145998732635", "15976830956",
+                  str(folder / "15976830956-comparison.json"),
+                  "--report", "3.14", "145998732896", "15976700912",
+                  str(folder / "15976700912-comparison.json"),
+              ], check=True)
+              state = json.loads(state_path.read_text())
+              assert state["revision"] == 25 and state["selected_issue"] == 13
+              state["revision"] = 26
+              state["comparison_run"] = "47623175979"
+              state["next_action"] = "Register constructor and regex cases for #29, #30 and #33 from run 47623079444. Check remaining constructor and dependency paths. Retain the rejected comparison 47622882119 separately and preserve original evidence and Python 3.15 Base64 coverage. Keep upstream 4667e406 and product f43fb15a unchanged; complete #17 measurements before product changes. #13 and #11 remain open; retain #15 branch hold."
+              state_path.write_text(json.dumps(state, indent=2) + "\n")
+              subprocess.run(["python3", "-B", "fork_checks/project.py", "render"], check=True)
+              subprocess.run(["python3", "-B", "fork_checks/project.py", "check"], check=True)
+              subprocess.run(["python3", "-B", "-m", "unittest", "discover", "-s", "fork_checks", "-p", "test_project.py", "-v"], check=True)
+              def emit(name, raw):
+                  payload = base64.b64encode(raw).decode("ascii")
+                  blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+                  print("ARCHIVE_FILE", name, blob, hashlib.sha256(raw).hexdigest(), len(raw))
+                  for index in range(0, len(payload), 4096):
+                      print("ARCHIVE_PART", name, index // 4096, payload[index:index + 4096])
+              for name, raw in archives:
+                  emit(name, raw)
+              for path in [record / "run.json", record / "python-3.12.json", record / "python-3.14.json",
+                           state_path, Path("CORRECTNESS_LOG.md"), Path("fork_checks/UPSTREAM.md")]:
+                  emit(str(path), path.read_bytes())
+          PY
