@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 8,
+  "revision": 9,
   "branch": "integration/ghostwriter-correctness",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 12,
-  "next_action": "Inspect and retain original reports from successful comparison run 47595499355, verify precise upstream failure causes, and qualify native Ghostwriter and broader regression suites. Regression preservation passed 21 mechanical controls and both comparison interpreters; acceptance remains issue-owned.",
+  "next_action": "Review and receive native Ghostwriter and targeted regression qualification; complete broader acceptance before closing #12 or individual defects.",
   "next_issue": 13,
-  "comparison_run": "47591005686"
+  "comparison_run": "47595499355"
 }
