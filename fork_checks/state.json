@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 14,
+  "revision": 15,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Continue #13 on frozen upstream 4667e406 and product f43fb15a: preserve original observations and executable fixtures, reproduce #18-#22 through the public API on matched distributions (prioritize dependency/import completeness and annotation on/off across pytest/unittest), and investigate related correctness boundaries with passing controls. Keep distinct defect owners, unresolved candidates, and contrary observations. Review the responsible abstractions after the bounded discovery frontier is resolved; then collect controlled generation measurements and profile under #17 before any product repair. Preserve #16 and original archives, qualify remaining compatibility/API and actual incoming-sync scope, and review the existing callable-prototype repair #11. No new repair acceptance until the review route is qualified.",
+  "next_action": "Continue #13 on frozen upstream 4667e406 and product f43fb15a. Native run 47611150465 confirmed #22 numeric annotation failures and new #23 nested-value import omissions and #24 same-name callback identity loss; original observation reports for this and run 47604494119 are retained at 2dde40d0 on work/compare-001-native-qualification. Next reproduce #21 exception-class equivalence and #18 exc/exc_type binding variants through the installed public API, register observed defects with stable controls, investigate remaining #22 annotation and dependency variants, and retain contrary observations. Preserve #16, all original evidence including full ZIP custody still owed, and #15 branch hold. Review responsible abstractions after discovery; collect controlled measurements/profile under #17 before product repairs. Qualify remaining compatibility/API and actual incoming-sync scope; review callable-prototype repair #11. No new repair acceptance until review route is qualified.",
   "next_issue": 11,
   "comparison_run": "47595499355"
 }
