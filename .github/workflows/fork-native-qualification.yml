@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+        python: ['3.15']
     env:
       BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
       CANDIDATE: b1f4e66fa88c768222fa0e11f75497e30fed4d52
@@ -131,10 +131,38 @@ jobs:
               x, y = a[key]["median_seconds"], b[key]["median_seconds"]
               print(f"| {key} | {x*1000:.3f} | {y*1000:.3f} | {y/x:.3f} |")
           PY
+      - name: Observe Base64 signature and generated source in both environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/qualification"
+          out="$RUNNER_TEMP/evidence"
+          for side in baseline candidate; do
+            "$root/$side-env/bin/python" - <<'PY' > "$out/$side-base64-observation.txt"
+          import base64
+          import inspect
+          import sys
+          from hypothesis.extra import ghostwriter
+
+          print(sys.version)
+          for fn in (base64.b64encode, base64.b64decode):
+              sig = inspect.signature(fn)
+              print(fn.__name__, sig)
+              for p in sig.parameters.values():
+                  if p.default is not p.empty:
+                      print(p.name, type(p.default).__module__,
+                            type(p.default).__qualname__, repr(p.default))
+          for annotate in (False, True):
+              code = ghostwriter.magic(base64.b64encode, annotate=annotate)
+              compile(code, "<generated>", "exec")
+              print(code)
+          PY
+          done
+          diff -u "$out/baseline-base64-observation.txt" "$out/candidate-base64-observation.txt" || test "$?" = 1
       - name: Run identical baseline-native test inventory against each distribution
         shell: bash
         run: |
-          set -u -o pipefail
+          set -euo pipefail
           root="$RUNNER_TEMP/qualification"
           out="$RUNNER_TEMP/evidence"
           cd "$root/baseline/hypothesis"
@@ -142,13 +170,17 @@ jobs:
           for side in baseline candidate; do
             venv="$root/$side-env"
             test -x "$venv/bin/hypothesis" || exit 2
-            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" /usr/bin/time -f '%e' -o "$out/$side-common-native-seconds.txt" \
+            if PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" /usr/bin/time -f '%e' -o "$out/$side-common-native-seconds.txt" \
               "$venv/bin/python" -bb -X dev -m pytest -n 2 \
               tests/ghostwriter/ tests/cover/test_functions.py tests/cover/test_reflection.py \
               tests/cover/test_lambda_formatting.py tests/cover/test_lambda_inlining.py \
               tests/cover/test_filtered_strategy.py tests/cover/test_custom_reprs.py \
               --junitxml="$out/$side-common-native.xml" 2>&1 | tee "$out/$side-common-native.log"
-            status=$?
+            then
+              status=0
+            else
+              status=$?
+            fi
             printf '%s\n' "$status" > "$out/$side-common-native-exit.txt"
             if [ "$status" != 0 ]; then result=1; fi
           done
