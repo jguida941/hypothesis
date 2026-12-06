@@ -1741,3 +1741,182 @@ def test_GW_024_retained_predicate_control(strategy_import_cases):
 def test_GW_025_retained_sampled_predicates(strategy_import_cases):
     check_forms(check_container_strategy,
                 import_strategy_cases(strategy_import_cases, ("sampled", "just")))
+
+
+@pytest.fixture
+def constructor_strategy_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_constructor_strategy_cases", '''\
+import re
+from dataclasses import dataclass
+from typing import NewType
+from hypothesis import strategies as st
+
+CALLS = []
+
+
+@dataclass(frozen=True)
+class Payload:
+    number: int
+
+
+def record(value, valid):
+    CALLS.append({"repr": repr(value)[:180], "matches": bool(valid)})
+    assert valid, value
+
+
+def uppercase(value):
+    return value.upper()
+
+
+def only_a(value):
+    return value == "a"
+
+
+def suffix_strategy(value):
+    return st.just(value + "!")
+
+
+def extend_list(values):
+    return st.lists(values, min_size=1, max_size=2)
+
+
+def tree_matches(value, leaf):
+    if isinstance(value, list):
+        return all(tree_matches(child, leaf) for child in value)
+    return leaf(value)
+
+
+RegexPlain = NewType("RegexPlain", str)
+RegexCompiled = NewType("RegexCompiled", str)
+RegexMap = NewType("RegexMap", str)
+RegexFilter = NewType("RegexFilter", str)
+RegexFlatmap = NewType("RegexFlatmap", str)
+RegexAlphabetList = NewType("RegexAlphabetList", str)
+RegexAlphabetTuple = NewType("RegexAlphabetTuple", str)
+PermutationList = NewType("PermutationList", list)
+PermutationTuple = NewType("PermutationTuple", list)
+SharedPlain = NewType("SharedPlain", int)
+SharedPayload = NewType("SharedPayload", Payload)
+RecursiveBuiltin = NewType("RecursiveBuiltin", object)
+RecursiveNamed = NewType("RecursiveNamed", object)
+RecursivePayload = NewType("RecursivePayload", object)
+
+
+def regex_plain(value: RegexPlain):
+    record(value, type(value) is str and value in ("a", "b"))
+
+
+def regex_compiled(value: RegexCompiled):
+    record(value, type(value) is str and value in ("a", "b"))
+
+
+def regex_map(value: RegexMap):
+    record(value, type(value) is str and value in ("A", "B"))
+
+
+def regex_filter(value: RegexFilter):
+    record(value, value == "a")
+
+
+def regex_flatmap(value: RegexFlatmap):
+    record(value, type(value) is str and value in ("a!", "b!"))
+
+
+def regex_alphabet_list(value: RegexAlphabetList):
+    record(value, value in ("a", "b"))
+
+
+def regex_alphabet_tuple(value: RegexAlphabetTuple):
+    record(value, value in ("a", "b"))
+
+
+def permutation_list(value: PermutationList):
+    record(value, type(value) is list and sorted(value) == [1, 2, 3])
+
+
+def permutation_tuple(value: PermutationTuple):
+    record(value, type(value) is list and sorted(value) == [1, 2, 3])
+
+
+def shared_plain(value: SharedPlain):
+    record(value, type(value) is int and 0 <= value <= 2)
+
+
+def shared_payload(value: SharedPayload):
+    record(value, type(value) is Payload and type(value.number) is int)
+
+
+def recursive_builtin(value: RecursiveBuiltin):
+    record(value, tree_matches(value, lambda x: type(x) is int and 0 <= x <= 2))
+
+
+def recursive_named(value: RecursiveNamed):
+    record(value, tree_matches(value, lambda x: type(x) is int and 0 <= x <= 2))
+
+
+def recursive_payload(value: RecursivePayload):
+    record(value, tree_matches(value, lambda x: type(x) is Payload and type(x.number) is int))
+
+def register():
+    for type_, strategy in (
+        (RegexPlain, st.from_regex("[ab]", fullmatch=True)),
+        (RegexCompiled, st.from_regex(re.compile("[ab]"), fullmatch=True)),
+        (RegexMap, st.from_regex("[ab]", fullmatch=True).map(uppercase)),
+        (RegexFilter, st.from_regex("[ab]", fullmatch=True).filter(only_a)),
+        (RegexFlatmap, st.from_regex("[ab]", fullmatch=True).flatmap(suffix_strategy)),
+        (RegexAlphabetList, st.from_regex("[ab]", fullmatch=True, alphabet=["a", "b"])),
+        (RegexAlphabetTuple, st.from_regex("[ab]", fullmatch=True, alphabet=("a", "b"))),
+        (PermutationList, st.permutations([1, 2, 3])),
+        (PermutationTuple, st.permutations((1, 2, 3))),
+        (SharedPlain, st.shared(st.integers(0, 2), key="plain")),
+        (SharedPayload, st.shared(st.builds(Payload, number=st.integers()), key="payload")),
+        (RecursiveBuiltin, st.recursive(st.integers(0, 2), st.lists, max_leaves=3)),
+        (RecursiveNamed, st.recursive(st.integers(0, 2), extend_list, max_leaves=3)),
+        (RecursivePayload, st.recursive(st.builds(Payload, number=st.integers()), st.lists, max_leaves=3)),
+    ):
+        st.register_type_strategy(type_, strategy)
+''')
+    try:
+        with mock.patch.dict(_global_type_lookup):
+            module.register()
+            yield module
+    finally:
+        st.from_type.__clear_cache()
+
+
+def test_GW_022_wrapper_imports(constructor_strategy_cases):
+    check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
+        "shared_payload", "recursive_named", "recursive_payload",
+    )))
+
+
+def test_GW_022_wrapper_controls(constructor_strategy_cases):
+    check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
+        "shared_plain", "recursive_builtin",
+    )))
+
+
+def test_GW_023_unhashable_constructor_args(constructor_strategy_cases):
+    check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
+        "permutation_list", "regex_alphabet_list",
+    )))
+
+
+def test_GW_023_hashable_constructor_controls(constructor_strategy_cases):
+    check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
+        "permutation_tuple", "regex_alphabet_tuple",
+    )))
+
+
+def test_GW_026_regex_transforms(constructor_strategy_cases):
+    check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
+        "regex_map", "regex_filter",
+    )))
+
+
+def test_GW_026_regex_controls(constructor_strategy_cases):
+    check_forms(check_container_strategy, import_strategy_cases(constructor_strategy_cases, (
+        "regex_plain", "regex_compiled", "regex_flatmap",
+    )))

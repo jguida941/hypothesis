@@ -335,5 +335,35 @@
     "issue": 32,
     "role": "defect",
     "title": "Sampled and just filter dependencies"
+  },
+  "test_GW_022_wrapper_imports": {
+    "issue": 29,
+    "role": "defect",
+    "title": "Shared and recursive strategy dependencies"
+  },
+  "test_GW_022_wrapper_controls": {
+    "issue": 29,
+    "role": "control",
+    "title": "Shared and recursive controls"
+  },
+  "test_GW_023_unhashable_constructor_args": {
+    "issue": 30,
+    "role": "defect",
+    "title": "List positional and keyword constructor arguments"
+  },
+  "test_GW_023_hashable_constructor_controls": {
+    "issue": 30,
+    "role": "control",
+    "title": "Tuple constructor argument controls"
+  },
+  "test_GW_026_regex_transforms": {
+    "issue": 33,
+    "role": "defect",
+    "title": "Regex map and filter dependencies"
+  },
+  "test_GW_026_regex_controls": {
+    "issue": 33,
+    "role": "control",
+    "title": "Plain compiled and flatmap regex controls"
   }
 }

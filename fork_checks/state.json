@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 26,
+  "revision": 27,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Register constructor and regex cases for #29, #30 and #33 from run 47623079444. Check remaining constructor and dependency paths. Retain rejected comparison 47622882119 separately and original artifacts at ee221e6a; preserve Python 3.15 Base64 coverage and #15 branch hold. Keep upstream 4667e406 and product f43fb15a unchanged. Complete #17 measurements before product changes; #13 and #11 remain open.",
+  "next_action": "Review paired results for added #29, #30 and #33 checks. Check remaining strategy constructor and finite value domains. Preserve original artifacts and separate Python 3.15 Base64 coverage. Keep upstream 4667e406 and product f43fb15a unchanged; complete #17 measurements before product changes. #13 and #11 remain open; retain #15 branch hold.",
   "next_issue": 11,
   "comparison_run": "47623175979"
 }
