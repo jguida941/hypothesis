@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 12,
+  "revision": 13,
   "branch": "development",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 13,
-  "next_action": "Review #13's completed Linux CPython paired matrix and measured costs; preserve the confirmed Python 3.15 Base64 defect (#16) and verified original archives. Qualify remaining relevant compatibility/API and actual upstream-sync scope without product repairs or snapshot waivers. Then review the existing callable-prototype repair (#11).",
+  "next_action": "Continue #13: collect controlled paired generation measurements and profile overhead under #17 before product changes; qualify remaining relevant compatibility/API scope, preserve #16's witness and the original archives, and keep actual upstream-sync evidence pending until an update exists. Then review the preserved callable-prototype repair (#11); assess #8–#10 and #16 as related but distinct Ghostwriter contracts. No new repair acceptance until the private review route is qualified.",
   "next_issue": 11,
   "comparison_run": "47595499355"
 }
