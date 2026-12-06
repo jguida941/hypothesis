@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'bcb566bb678fa28d6a51eaf77fd741dcccfd8b3d'
+          ref: 'c1fbf77f41d655b32b79875647e46ce0acb3cb7c'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -37,8 +37,8 @@ jobs:
           import tempfile
           import zipfile
           
-          rows = json.loads("[[47652144174,15988857654,\"f51fcbe13579ca9085bd5c812ea85f9691d3d587321c67fe8430399106aa1dc3\",103768,\"fork-comparison-1-python-3.12\",\"b8fa5a43d168c518c08fcd3d791a16fd8a418ef0\"],[47652144174,15988753257,\"9143a507ff9830c856da23a51ba3977e9d452bf837d01c546bd332c93d207d22\",106607,\"fork-comparison-1-python-3.14\",\"8e359043b306aae4c93d03ec97fa68b7a6193e54\"],[47652307907,15988039339,\"90d76ec23c0369ab122058d9ea83cab6465bfd8f4dafe63bf0f2b749670f48eb\",49984,\"ghostwriter-finite-observations-3.12\",\"3f09e0ce9f0b4fb1a46caa626efe20bf55d3e075\"],[47652307907,15989190407,\"3378d1913cf8e0ec08ecee1ae0f545fb0519abbc2db2fc352bd1ef58a3830251\",50069,\"ghostwriter-finite-observations-3.14\",\"26c92032ab9598cbc4870af9313ce5c31869a4ba\"]]")
-          record = Path("fork_checks/records/comparisons/47652144174")
+          rows = json.loads("[[47657114120,15991037293,\"7a7b36496450532b4cd3f8d352a4ba83cc86c04d6f624a0ca8cdb32f5a401bd1\",178180,\"fork-comparison-1-python-3.12\",\"636e9ce6dfcc900fa1a11420e5111d7c57b03f3b\"],[47657114120,15990816933,\"fd61d6e2618686ffffd183d8067513b36d73ecdaf05350b19d2f23fe432adadd\",181023,\"fork-comparison-1-python-3.14\",\"61e632609037612c602dec724abdc8deca5df015\"]]")
+          record = Path("fork_checks/records/comparisons/47657114120")
           state_path = Path("fork_checks/state.json")
           with tempfile.TemporaryDirectory() as scratch:
               folder = Path(scratch)
@@ -57,24 +57,24 @@ jobs:
                   assert hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() == blob, artifact
                   with zipfile.ZipFile(path) as z:
                       assert z.testzip() is None
-                      if run == 47652144174:
+                      if run == 47657114120:
                           report_path = folder / f"{artifact}-comparison.json"
                           report_path.write_bytes(z.read("comparison.json"))
                   archives.append((f"fork_checks/records/native-archives/{run}/{artifact}.zip", raw))
               subprocess.run([
-                  "python3", "-B", "fork_checks/project.py", "record", "--run", "47652144174",
+                  "python3", "-B", "fork_checks/project.py", "record", "--run", "47657114120",
                   "--baseline", "4667e406e2370db04d307f569294e02ed985a59b",
-                  "--candidate", "bcb566bb678fa28d6a51eaf77fd741dcccfd8b3d",
-                  "--report", "3.12", "146090470404", "15988857654",
-                  str(folder / "15988857654-comparison.json"),
-                  "--report", "3.14", "146090470426", "15988753257",
-                  str(folder / "15988753257-comparison.json"),
+                  "--candidate", "c1fbf77f41d655b32b79875647e46ce0acb3cb7c",
+                  "--report", "3.12", "146106043415", "15991037293",
+                  str(folder / "15991037293-comparison.json"),
+                  "--report", "3.14", "146106043475", "15990816933",
+                  str(folder / "15990816933-comparison.json"),
               ], check=True)
               state = json.loads(state_path.read_text())
-              assert state["revision"] == 27 and state["selected_issue"] == 13
-              state["revision"] = 28
-              state["comparison_run"] = "47652144174"
-              state["next_action"] = "Register sampled-domain and imported-binding cases for #34 and #35 from run 47652307907. Check remaining finite strategy and namespace behavior. Preserve original artifacts and Python 3.15 Base64 coverage. Keep upstream 4667e406 and product f43fb15a unchanged; complete #17 measurements before production changes. #13 and #11 remain open; retain #15 branch hold."
+              assert state["revision"] == 29 and state["selected_issue"] == 13
+              state["revision"] = 30
+              state["comparison_run"] = "47657114120"
+              state["next_action"] = "Check remaining finite strategy and namespace behavior. Keep #34 and #35 registered and distinct from existing defects; preserve original comparison and observation artifacts on the qualification branch. Preserve separate Python 3.15 Base64 coverage and #15 branch hold. Keep upstream 4667e406 and product f43fb15a unchanged; complete #17 measurements before production changes. #13 and #11 remain open."
               state_path.write_text(json.dumps(state, indent=2) + "\n")
               subprocess.run(["python3", "-B", "fork_checks/project.py", "render"], check=True)
               subprocess.run(["python3", "-B", "fork_checks/project.py", "check"], check=True)
