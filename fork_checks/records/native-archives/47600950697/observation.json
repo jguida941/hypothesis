@@ -1,0 +1,114 @@
+{
+  "python": "3.15.2 (main, Oct 26 2026, 14:39:36) [GCC 15.2.0]",
+  "source_archive_sha256": "ac90eb198c16c0e6bad1c103fbd7ef2cfd23b111e5faba2c54c7a3de89c42a89",
+  "generated_source_sha256": "130749652ad5a385ee06dc48dfb192144609d9af65ce2a5b36568057018c954f",
+  "signature": "(s, altchars=None, validate=['NOT SPECIFIED'], *, padded=True, ignorechars=['NOT SPECIFIED'], canonical=False)",
+  "observations": [
+    {
+      "sample": "b'YQ=='",
+      "argument": "ignorechars",
+      "omitted": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "real_default": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "generated_literal": {
+        "kind": "exception",
+        "type": "TypeError",
+        "message": "a bytes-like object is required, not 'list'"
+      },
+      "difference": true
+    },
+    {
+      "sample": "b'YQ=='",
+      "argument": "validate",
+      "omitted": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "real_default": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "generated_literal": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "difference": false
+    },
+    {
+      "sample": "b'YQ==\\n'",
+      "argument": "ignorechars",
+      "omitted": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "real_default": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "generated_literal": {
+        "kind": "exception",
+        "type": "TypeError",
+        "message": "a bytes-like object is required, not 'list'"
+      },
+      "difference": true
+    },
+    {
+      "sample": "b'YQ==\\n'",
+      "argument": "validate",
+      "omitted": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "real_default": {
+        "kind": "return",
+        "value": "b'a'"
+      },
+      "generated_literal": {
+        "kind": "exception",
+        "type": "Error",
+        "message": "Only base64 data is allowed"
+      },
+      "difference": true
+    },
+    {
+      "sample": "b'YWI='",
+      "argument": "ignorechars",
+      "omitted": {
+        "kind": "return",
+        "value": "b'ab'"
+      },
+      "real_default": {
+        "kind": "return",
+        "value": "b'ab'"
+      },
+      "generated_literal": {
+        "kind": "exception",
+        "type": "TypeError",
+        "message": "a bytes-like object is required, not 'list'"
+      },
+      "difference": true
+    },
+    {
+      "sample": "b'YWI='",
+      "argument": "validate",
+      "omitted": {
+        "kind": "return",
+        "value": "b'ab'"
+      },
+      "real_default": {
+        "kind": "return",
+        "value": "b'ab'"
+      },
+      "generated_literal": {
+        "kind": "return",
+        "value": "b'ab'"
+      },
+      "difference": false
+    }
+  ]
+}
