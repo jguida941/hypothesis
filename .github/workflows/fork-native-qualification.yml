@@ -1,4 +1,4 @@
-name: Ghostwriter reconstruction boundary observations
+name: Retain comparison artifacts
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -6,57 +6,68 @@ on:
       - '.github/workflows/fork-native-qualification.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
-  observe:
+  record:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.14']
-    timeout-minutes: 15
-    env:
-      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
-      CANDIDATE: f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '${{ github.sha }}'
+          ref: 'cf9fc3f5872adbfdb3868bc2279d7693271f216c'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '${{ matrix.python }}'
-      - name: Build matched distributions and execute generated tests
+          python-version: '3.12'
+      - name: Verify and record original artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/seed-probe"
-          mkdir -p "$root/evidence"
-          cp fork_checks/probes/ghostwriter_boundary_probe.py "$root/"
-          cp fork_checks/probes/ghostwriter_finite_probe.py "$root/"
-          cp "$root/ghostwriter_finite_probe.py" "$root/evidence/"
-          cp "$root/ghostwriter_boundary_probe.py" "$root/evidence/"
-          git worktree add --detach "$root/baseline" "$BASELINE"
-          git worktree add --detach "$root/candidate" "$CANDIDATE"
-          python -m venv "$root/common"
-          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" pytest sortedcontainers 'maturin>=1.9.4,<2'
-          "$root/common/bin/python" -m pip freeze > "$root/evidence/common-dependencies.txt"
-          for side in baseline candidate; do
-            git -C "$root/$side" rev-parse HEAD > "$root/evidence/$side-revision.txt"
-            venv="$root/$side-env"
-            python -m venv "$venv"
-            "$venv/bin/python" -m pip install -r "$root/evidence/common-dependencies.txt"
-            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$root/evidence/$side-build.log"
-            "$venv/bin/python" -m pip freeze > "$root/evidence/$side-freeze.txt"
-            (cd "$root" && PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -c 'import ghostwriter_boundary_probe as p; p.main()' "$root/evidence/$side-observation.json") 2>&1 | tee "$root/evidence/$side-log.txt"
-          done
-          diff -u <(grep -vi '^hypothesis' "$root/evidence/baseline-freeze.txt") <(grep -vi '^hypothesis' "$root/evidence/candidate-freeze.txt")
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ghostwriter-boundary-observations-${{ matrix.python }}
-          path: '${{ runner.temp }}/seed-probe/evidence/'
-          if-no-files-found: error
-          retention-days: 90
+          python3 -B - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import zipfile
+          
+          rows = json.loads("[[47663315531,15992604654,\"6e6f2a6631f678970bc11f5b05e95428b989764e258c36bb5c15b93f7c11e085\",107526,\"ghostwriter-boundary-observations-3.12\",\"855fd9741e0526688d3b439793369935f74e22de\"],[47663315531,15993551720,\"71d60dea030c438f6a6c2719efc1a785dc6a46a576777f2eea3cc9a0e0c72341\",107641,\"ghostwriter-boundary-observations-3.14\",\"d02ba0197ba0a89b34d5486e1f470279dcf5ee9f\"]]")
+          manifest_path = Path("fork_checks/records/native-archives/artifacts.txt")
+          manifest = manifest_path.read_text()
+          assert len(manifest.strip().splitlines()) == 63
+          known = {line.split()[1] for line in manifest.strip().splitlines()}
+          assert not known.intersection(str(row[1]) for row in rows)
+          def emit(name, raw):
+              payload = base64.b64encode(raw).decode("ascii")
+              blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+              print("ARCHIVE_FILE", name, blob, hashlib.sha256(raw).hexdigest(), len(raw))
+              for index in range(0, len(payload), 4096):
+                  print("ARCHIVE_PART", name, index // 4096, payload[index:index + 4096])
+          with tempfile.TemporaryDirectory() as scratch:
+              folder = Path(scratch)
+              archives = []
+              for run, artifact, sha, length, name, blob in rows:
+                  path = folder / f"{artifact}.zip"
+                  subprocess.run([
+                      "curl", "--fail", "--silent", "--show-error", "--location",
+                      "-H", "Accept: application/vnd.github+json",
+                      "-H", "Authorization: Bearer " + os.environ["GH_TOKEN"],
+                      "-o", str(path),
+                      f"https://api.github.com/repos/jguida941/hypothesis/actions/artifacts/{artifact}/zip",
+                  ], check=True)
+                  raw = path.read_bytes()
+                  assert len(raw) == length and hashlib.sha256(raw).hexdigest() == sha, artifact
+                  assert hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() == blob, artifact
+                  with zipfile.ZipFile(path) as z:
+                      assert z.testzip() is None
+
+                  archives.append((f"fork_checks/records/native-archives/{run}/{artifact}.zip", raw))
+              for name, raw in archives:
+                  emit(name, raw)
+          PY
