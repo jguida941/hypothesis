@@ -1,0 +1,110 @@
+name: COMPARE-001 qualification
+on:
+  push:
+    branches: [work/compare-001-native-qualification]
+    paths:
+      - '.github/workflows/fork-native-qualification.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  receipt:
+    if: github.repository == 'jguida941/hypothesis'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5441eb52dc270932c89ab2183c6428a6f4b11275
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47595499355
+          name: fork-comparison-1-python-3.12
+          path: ${{ runner.temp }}/comparison-312
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47595499355
+          name: fork-comparison-1-python-3.14
+          path: ${{ runner.temp }}/comparison-314
+      - name: Receive original comparison through the fork's existing command
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' f7983a568ad69c6a87b9dd21c9ed7dfef4e5d6cff9f46dc73da602c8e03783e6 "$RUNNER_TEMP/comparison-312/comparison.json" 61b772f7678c13a4877466aae1140e0650fbf278a68cc71b4df13d1cd54317a5 "$RUNNER_TEMP/comparison-314/comparison.json" | sha256sum -c -
+          python3 -B fork_checks/project.py record --run 47595499355 \
+            --baseline 4667e406e2370db04d307f569294e02ed985a59b \
+            --candidate 496cedfcc4ae8c8a3ca435e688aac6de83ff93c2 \
+            --report 3.12 145911451664 15963749198 "$RUNNER_TEMP/comparison-312/comparison.json" \
+            --report 3.14 145911451693 15964602434 "$RUNNER_TEMP/comparison-314/comparison.json"
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("fork_checks/state.json")
+          state = json.loads(path.read_text())
+          assert state["revision"] == 8 and state["selected_issue"] == 12
+          state["revision"] += 1
+          state["comparison_run"] = "47595499355"
+          state["next_action"] = "Review and receive native Ghostwriter and targeted regression qualification; complete broader acceptance before closing #12 or individual defects."
+          path.write_text(json.dumps(state, indent=2) + "\n")
+          PY
+          python3 -B fork_checks/project.py render
+          python3 -B -m unittest discover -s fork_checks -p test_project.py -v
+          python3 -B fork_checks/project.py check
+          python3 -B fork_checks/project.py table
+          git diff --stat
+          git status --short
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-comparison-receipt-candidate
+          path: |
+            fork_checks/records/comparisons/47595499355/
+            fork_checks/state.json
+            CORRECTNESS_LOG.md
+          if-no-files-found: error
+  native:
+    if: github.repository == 'jguida941/hypothesis'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 496cedfcc4ae8c8a3ca435e688aac6de83ff93c2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install native test environment
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/native/revision.txt"
+          python -m pip install -r requirements/test.txt
+          python -m pip install "$(grep '^black==' requirements/coverage.txt)" "$(grep '^numpy==' requirements/coverage.txt)" attrs './hypothesis[cli,zoneinfo]'
+          python -m pip freeze > "$RUNNER_TEMP/native/freeze.txt"
+          python -c 'import hypothesis, sys; print(sys.version); print(hypothesis.__version__); print(hypothesis.__file__)' | tee "$RUNNER_TEMP/native/runtime.txt"
+      - name: Native Ghostwriter and related regression tests
+        working-directory: hypothesis
+        run: |
+          set -euo pipefail
+          python -bb -X dev -m pytest -n 2 \
+            tests/ghostwriter/ \
+            tests/cover/test_functions.py tests/cover/test_reflection.py \
+            tests/cover/test_lambda_formatting.py tests/cover/test_lambda_inlining.py \
+            tests/cover/test_filtered_strategy.py tests/cover/test_custom_reprs.py \
+            --junitxml="$RUNNER_TEMP/native/native.xml" 2>&1 | tee "$RUNNER_TEMP/native/native.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/native/
+          if-no-files-found: error
