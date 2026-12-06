@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "revision": 5,
+  "revision": 6,
   "branch": "integration/ghostwriter-correctness",
   "baseline_ref": "refs/remotes/origin/master",
   "selected_issue": 14,
-  "next_action": "Review ORG-001: concise QA-focused prose, registered display crops with original custody, and strict documentation checks at the new head. Record acceptance in #14 before selecting #12. No product repair yet.",
+  "next_action": "Review the corrected documentation and strict checks; record ORG-001 disposition in #14, then select #12.",
   "next_issue": 12,
   "comparison_run": "47591005686"
 }

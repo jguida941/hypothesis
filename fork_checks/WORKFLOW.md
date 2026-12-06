@@ -28,7 +28,7 @@ One owner per question. This fork owns its public documentation, work selection 
    ```
 
    The command validates case coverage, hashes, identities, completion and suite bytes; it refuses overwriting a run. It cannot authenticate a manually supplied GitHub locator. Review it against the actual producer. Retain incomplete builds separately in the owning issue and original run; do not turn them into semantic outcomes. For an existing run, retain the exact report, not a recreated one.
-5. After review, update `comparison_run` and increment the state revision. Run `python3 -B fork_checks/project.py render`, then `python3 -B fork_checks/project.py check`. A stale projection (including changed bytes), malformed report, unregistered current test, missing link, or incorrect screenshot is a refusal. Do not manually edit the generated evidence index. Use `python3 -B fork_checks/project.py table` for the selected historical report.
+5. After review, update `comparison_run` and increment the state revision. Run `python3 -B fork_checks/project.py render`, then `python3 -B fork_checks/project.py check`. A stale projection (including changed bytes), malformed report, unregistered current test, missing link is a refusal. Do not manually edit the generated evidence index. Use `python3 -B fork_checks/project.py table` for the selected historical report.
 6. Link the evidence in the owning issues. Review native regression coverage, affected controls, and actual source changes. Record acceptance or unresolved work in the issue; then select the next issue in state. Commit only the owned slice. Preserve prior evidence unchanged.
 
 ## CI results
@@ -37,10 +37,6 @@ The comparison workflow pins one upstream and one fork revision before the matri
 
 The checked-in comparison page links to CI rather than storing PASS/FAIL rows. The original retained reports preserve historical observations. Do not combine attempts or relabel a historical run as current. Retain needed artifacts before expiry.
 
-## Screenshot custody
-
-Retain the original user-provided PNGs unchanged. For presentation, use a rectangular, lossless crop containing the complete comment. Register the original and derived file digests, original dimensions, crop coordinates (left, top, right, bottom; right/bottom exclusive), and decoded RGBA pixel digest in [screenshots.json](records/upstream/screenshots.json). Verify the crop pixels against the original rectangle before registering it. The projection checks file identities, bounds and dimensions and links each crop to the original comment; it does not independently decode and compare pixels. Missing originals or crops block the strict check. Never replace evidence with a recreated quote.
-
 ## Check boundaries
 
-Run the cheap projection controls with `python3 -B -m unittest discover -s fork_checks -p test_project.py -v`. They challenge stale Markdown, changed report bytes, wrong revisions, incomplete runs, missing cases, invalid outcomes, wrong suite bytes, duplicate jobs, and screenshot custody. The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream baseline and use a scoped fork branch or the designated integration branch. No automatically scheduled repair, upstream write or acceptance.
+Run the cheap projection controls with `python3 -B -m unittest discover -s fork_checks -p test_project.py -v`. They challenge stale Markdown, changed report bytes, wrong revisions, incomplete runs, missing cases, invalid outcomes, wrong suite bytes, and duplicate jobs. The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream baseline and use a scoped fork branch or the designated integration branch. No automatically scheduled repair, upstream write or acceptance.
