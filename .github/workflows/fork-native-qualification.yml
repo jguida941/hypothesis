@@ -1,4 +1,4 @@
-name: Ghostwriter controlled generation baseline
+name: Retain controlled generation artifacts
 on:
   push:
     branches: [work/compare-001-native-qualification]
@@ -6,63 +6,94 @@ on:
       - '.github/workflows/fork-native-qualification.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
-  paired:
+  record:
     if: github.repository == 'jguida941/hypothesis'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
-    env:
-      BASELINE: 4667e406e2370db04d307f569294e02ed985a59b
-      CANDIDATE: f43fb15a0974dc5f5bcfc8c1ec891bd244e043cf
-      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+        include:
+          - python: '3.11'
+            artifact: '15997696336'
+            digest: 'b49a9054ad4fd2ed3e789fa011c2ecaae6ad8f5a3d4095949540b32653b516df'
+            size: '332030'
+            blob: '4392237c50c91df11eea75ec1c177828e4db1fbe'
+          - python: '3.12'
+            artifact: '15997533366'
+            digest: '0caa6ff0ecf621c4e368bff7253f126d008265544eba51d1a086c00ea1da6e69'
+            size: '318881'
+            blob: 'a28424d9ce48c3873a159ac849be41a53cae1fb1'
+          - python: '3.13'
+            artifact: '15997348876'
+            digest: '7a3d84da4e9db9d47e47594e25810a26db7143c6bdd7250ea17ae9d8a3144c9f'
+            size: '316501'
+            blob: 'a627614def1603bc6b8fa68346a57c393e976346'
+          - python: '3.14'
+            artifact: '15998105071'
+            digest: '8eba903466072886d4e5916de2d87d7b5c7e25c5d51b707adefdf8a94fb59840'
+            size: '322482'
+            blob: 'd20f4ed116465032a459967e6ad2b9cce5950f64'
+          - python: '3.15'
+            artifact: '15997178547'
+            digest: '1029bbb23095862838deb41d5a617a8a3adddf3a5333c2df47c2f6a3ce84f387'
+            size: '537672'
+            blob: '3095758ad2126a2561890505b2fd3f9b7740b4d5'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '${{ github.sha }}'
+          ref: '844bc69ccd2c270c6b6d1040c7aecebba1f26caa'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '${{ matrix.python }}'
-      - name: Verify source and build matched distributions
+          python-version: '3.12'
+      - name: Verify and record original artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+          SIZE: ${{ matrix.size }}
+          BLOB: ${{ matrix.blob }}
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/generation"
-          out="$RUNNER_TEMP/evidence"
-          mkdir -p "$root" "$out"
-          cp fork_checks/probes/ghostwriter_generation.py "$root/"
-          cp "$root/ghostwriter_generation.py" "$out/"
-          git rev-parse HEAD > "$out/experiment-revision.txt"
-          git worktree add --detach "$root/baseline" "$BASELINE"
-          git worktree add --detach "$root/candidate" "$CANDIDATE"
-          python -m venv "$root/common"
-          "$root/common/bin/python" -m pip install "$(grep '^black==' "$root/candidate/requirements/coverage.txt")" sortedcontainers 'maturin>=1.9.4,<2' 2>&1 | tee "$out/common-install.log"
-          "$root/common/bin/python" -m pip freeze > "$out/common-dependencies.txt"
-          for side in baseline candidate; do
-            git -C "$root/$side" rev-parse HEAD > "$out/$side-revision.txt"
-            test -z "$(git -C "$root/$side" status --porcelain)"
-            venv="$root/$side-env"
-            python -m venv "$venv"
-            "$venv/bin/python" -m pip install -r "$out/common-dependencies.txt" > "$out/$side-install.log" 2>&1
-            PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv" "$venv/bin/python" -m pip install --no-build-isolation --no-deps "$root/$side/hypothesis" 2>&1 | tee "$out/$side-build.log"
-            "$venv/bin/python" -m pip freeze > "$out/$side-freeze.txt"
-          done
-          diff -u <(grep -vi '^hypothesis' "$out/baseline-freeze.txt") <(grep -vi '^hypothesis' "$out/candidate-freeze.txt")
-      - name: Execute paired generation and separate profiles
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -B "$RUNNER_TEMP/generation/ghostwriter_generation.py" run "$RUNNER_TEMP/generation" "$RUNNER_TEMP/evidence" | tee "$RUNNER_TEMP/evidence/summary.txt"
-          cat "$RUNNER_TEMP/evidence/summary.txt" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ghostwriter-controlled-generation-${{ matrix.python }}
-          path: '${{ runner.temp }}/evidence/'
-          if-no-files-found: error
-          retention-days: 90
+          python3 -B - <<'PY'
+          import base64
+          import hashlib
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import zipfile
+
+          artifact = int(os.environ["ARTIFACT"])
+          manifest = Path("fork_checks/records/native-archives/artifacts.txt").read_text()
+          assert len(manifest.strip().splitlines()) == 67
+          assert str(artifact) not in {line.split()[1] for line in manifest.splitlines()}
+          with tempfile.TemporaryDirectory() as tmp:
+              path = Path(tmp) / "original.zip"
+              subprocess.run([
+                  "curl", "--fail", "--silent", "--show-error", "--location",
+                  "-H", "Accept: application/vnd.github+json",
+                  "-H", "Authorization: Bearer " + os.environ["GH_TOKEN"],
+                  "-o", str(path),
+                  f"https://api.github.com/repos/jguida941/hypothesis/actions/artifacts/{artifact}/zip",
+              ], check=True)
+              raw = path.read_bytes()
+              sha = hashlib.sha256(raw).hexdigest()
+              blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+              assert len(raw) == int(os.environ["SIZE"])
+              assert sha == os.environ["DIGEST"] and blob == os.environ["BLOB"]
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None
+                  assert len(z.namelist()) == 176
+                  assert z.read("ghostwriter_generation.py") == Path("fork_checks/probes/ghostwriter_generation.py").read_bytes()
+              name = f"fork_checks/records/native-archives/47673067894/{artifact}.zip"
+              payload = base64.b64encode(raw).decode("ascii")
+              print("ARCHIVE_FILE", name, blob, sha, len(raw))
+              for index in range(0, len(payload), 4096):
+                  print("ARCHIVE_PART", name, index // 4096, payload[index:index+4096])
+          PY
