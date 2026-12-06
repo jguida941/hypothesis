@@ -395,5 +395,80 @@
     "issue": 26,
     "role": "control",
     "title": "Local enum strategy control"
+  },
+  "test_GW_031_annotation_order": {
+    "issue": 38,
+    "role": "defect",
+    "title": "Shared-argument annotation order"
+  },
+  "test_GW_031_annotation_order_controls": {
+    "issue": 38,
+    "role": "control",
+    "title": "Matching order and shared annotation controls"
+  },
+  "test_GW_029_none_class": {
+    "issue": 36,
+    "role": "defect",
+    "title": "Class of None written unbound"
+  },
+  "test_GW_029_none_class_controls": {
+    "issue": 36,
+    "role": "control",
+    "title": "Optional and plain annotation controls"
+  },
+  "test_GW_030_generic_alias": {
+    "issue": 37,
+    "role": "defect",
+    "title": "Unresolved generic keeps type variables"
+  },
+  "test_GW_030_generic_alias_controls": {
+    "issue": 37,
+    "role": "control",
+    "title": "Generic with removed type variables"
+  },
+  "test_GW_028_module_composition": {
+    "issue": 35,
+    "role": "defect",
+    "title": "Same-name objects across one generated module"
+  },
+  "test_GW_028_module_composition_controls": {
+    "issue": 35,
+    "role": "control",
+    "title": "Distinct-name and same-object module controls"
+  },
+  "test_QUAL_001_placeholder_like_literal": {
+    "issue": 13,
+    "role": "control",
+    "title": "Literal resembling an internal name"
+  },
+  "test_QUAL_001_unwritable_annotations": {
+    "issue": 13,
+    "role": "control",
+    "title": "Annotations written through from_type"
+  },
+  "test_QUAL_001_plainly_printed_strategy": {
+    "issue": 13,
+    "role": "control",
+    "title": "Strategy printing a held object plainly"
+  },
+  "test_GW_025_sampled_enum_transform": {
+    "issue": 32,
+    "role": "defect",
+    "title": "Mapped callback on a sampled enum"
+  },
+  "test_GW_022_shared_strategy_function": {
+    "issue": 29,
+    "role": "defect",
+    "title": "Strategy function inside a shared strategy"
+  },
+  "test_QUAL_001_unprinted_part": {
+    "issue": 13,
+    "role": "control",
+    "title": "Held strategy that is never printed"
+  },
+  "test_QUAL_001_sampled_flag_transform": {
+    "issue": 13,
+    "role": "control",
+    "title": "Mapped callback on a sampled flag"
   }
 }

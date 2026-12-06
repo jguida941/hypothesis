@@ -2124,3 +2124,423 @@ def test_GW_019_external_enum_control(finite_strategy_cases):
     check_forms(check_finite_strategy, container_cases(finite_strategy_cases, (
         "local_enum",
     )))
+
+
+def run_all_generated(source):
+    import inspect
+    import types
+    import unittest
+
+    module = types.ModuleType("fork_registered_generated")
+    with mock.patch.dict(sys.modules, {module.__name__: module}):
+        exec(compile(source, "<generated>", "exec"), vars(module))
+        tests = []
+        for name, value in vars(module).items():
+            if name.startswith("test_") and inspect.isfunction(value):
+                tests.append(value)
+            elif (isinstance(value, type) and value.__module__ == module.__name__
+                  and issubclass(value, unittest.TestCase)):
+                for method in unittest.defaultTestLoader.getTestCaseNames(value):
+                    tests.append(getattr(value(method), method))
+        assert tests, source
+        for test in tests:
+            test()
+    return len(tests)
+
+
+def written_annotation(source, argument):
+    import ast
+
+    (function,) = (
+        node for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    )
+    (found,) = (arg for arg in function.args.args if arg.arg == argument)
+    return found.annotation
+
+
+@pytest.fixture
+def annotation_structure_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "gw_annotation_structure_cases", '''\
+import collections.abc
+import typing
+
+SEEN = []
+T = typing.TypeVar("T")
+
+
+class FixedHash(type):
+    # A set of two classes with these hashes iterates Low first, however it is built.
+    def __hash__(cls):
+        return cls.fixed_hash
+
+
+class Low(metaclass=FixedHash):
+    fixed_hash = 1
+
+
+class High(metaclass=FixedHash):
+    fixed_hash = 2
+
+
+def takes_low(value: Low):
+    return value
+
+
+def takes_high(value: High):
+    return value
+
+
+def also_takes_low(value: Low):
+    return value
+
+
+class Box(typing.Generic[T]):
+    def __init__(self, item: T) -> None:
+        self.item = item
+
+
+def type_variable(value: T) -> None:
+    SEEN.append("type_variable")
+
+
+def list_of_type_variable(value: list[T]) -> None:
+    SEEN.append("list_of_type_variable")
+
+
+def generic_class(value: Box) -> None:
+    SEEN.append("generic_class")
+
+
+def none_class_default(value=type(None)) -> None:
+    assert value is type(None), value
+    SEEN.append("none_class_default")
+
+
+def optional_integer(value: typing.Optional[int]) -> None:
+    SEEN.append("optional_integer")
+
+
+def plain_integer(value: int) -> None:
+    SEEN.append("plain_integer")
+
+
+def generic_alias(value: Box[T]) -> None:
+    SEEN.append("generic_alias")
+
+
+def generator_of_type_variables(value: collections.abc.Generator[T, T, T]) -> None:
+    SEEN.append("generator_of_type_variables")
+''')
+
+
+def check_annotation_order(style, module, names, expected):
+    import ast
+
+    funcs = [getattr(module, name) for name in names]
+    for writer in (ghostwriter.equivalent, ghostwriter.roundtrip):
+        annotation = written_annotation(writer(*funcs, style=style), "value")
+        if isinstance(annotation, ast.Subscript):
+            assert ast.unparse(annotation.value) == "typing.Union", ast.unparse(annotation)
+            members = [member.attr for member in annotation.slice.elts]
+        else:
+            members = [annotation.attr]
+        assert members == expected, (writer.__name__, "given", names, "wrote", members)
+
+
+def test_GW_031_annotation_order(annotation_structure_cases):
+    # Given against the order a set would use, so no run can pass by coincidence.
+    check_forms(check_annotation_order, [
+        ("against set order", (annotation_structure_cases, ("takes_high", "takes_low"), ["High", "Low"])),
+    ])
+
+
+def test_GW_031_annotation_order_controls(annotation_structure_cases):
+    module = annotation_structure_cases
+    forward, backward = {module.Low, module.High}, {module.High, module.Low}
+    assert list(forward) == [module.Low, module.High] == list(backward), "set order of the fixture"
+    check_forms(check_annotation_order, [
+        ("with set order", (module, ("takes_low", "takes_high"), ["Low", "High"])),
+        ("shared annotation", (module, ("takes_low", "also_takes_low"), ["Low"])),
+    ])
+
+
+def check_generated_runs(style, module, name):
+    source = ghostwriter.fuzz(getattr(module, name), style=style)
+    module.SEEN.clear()
+    run_registered_generated(source)
+    assert name in module.SEEN, "generated target execution"
+
+
+def test_GW_029_none_class(annotation_structure_cases):
+    check_forms(check_generated_runs, container_cases(annotation_structure_cases, (
+        "type_variable", "list_of_type_variable", "generic_class", "none_class_default",
+    )))
+
+
+def test_GW_029_none_class_controls(annotation_structure_cases):
+    check_forms(check_generated_runs, container_cases(annotation_structure_cases, (
+        "optional_integer", "plain_integer",
+    )))
+
+
+def test_GW_030_generic_alias(annotation_structure_cases):
+    check_forms(check_generated_runs, container_cases(annotation_structure_cases, (
+        "generic_alias",
+    )))
+
+
+def test_GW_030_generic_alias_controls(annotation_structure_cases):
+    check_forms(check_generated_runs, container_cases(annotation_structure_cases, (
+        "generator_of_type_variables",
+    )))
+
+
+@pytest.fixture
+def module_composition_cases(tmp_path, monkeypatch):
+    def load(label, second):
+        return load_fixture(tmp_path, monkeypatch, f"gw_composition_{label}", f'''\
+import cmath
+import math
+
+SEEN = {{"first": set(), "second": set()}}
+
+
+def first(x: int, f=math.sqrt):
+    SEEN["first"].add(f)
+
+
+def second(x: int, f={second}):
+    SEEN["second"].add(f)
+''')
+
+    return {
+        "same_name": load("same_name", "cmath.sqrt"),
+        "distinct_name": load("distinct_name", "math.floor"),
+        "same_object": load("same_object", "math.sqrt"),
+    }
+
+
+def check_module_composition(style, module):
+    import inspect
+
+    expected = {
+        name: {inspect.signature(getattr(module, name)).parameters["f"].default}
+        for name in ("first", "second")
+    }
+    # Each function alone is written correctly; the question is the whole module.
+    for name in expected:
+        for seen in module.SEEN.values():
+            seen.clear()
+        run_registered_generated(ghostwriter.fuzz(getattr(module, name), style=style))
+        assert module.SEEN[name] == expected[name], ("alone", name, module.SEEN)
+    for seen in module.SEEN.values():
+        seen.clear()
+    assert run_all_generated(ghostwriter.magic(module, style=style)) == 2
+    assert module.SEEN == expected, ("composed module", module.SEEN)
+
+
+def test_GW_028_module_composition(module_composition_cases):
+    check_forms(check_module_composition, [
+        ("same name", (module_composition_cases["same_name"],)),
+    ])
+
+
+def test_GW_028_module_composition_controls(module_composition_cases):
+    check_forms(check_module_composition, [
+        ("distinct name", (module_composition_cases["distinct_name"],)),
+        ("same object", (module_composition_cases["same_object"],)),
+    ])
+
+
+# Mostly behaviour that upstream and the fork already get right, and that a change
+# to how strategies are written must keep.
+@pytest.fixture
+def preservation_cases(tmp_path, monkeypatch):
+    from hypothesis.strategies._internal.types import _global_type_lookup
+
+    module = load_fixture(tmp_path, monkeypatch, "gw_preservation_cases", '''\
+import collections.abc
+import copy
+import enum
+import math
+import numbers
+import typing
+
+from hypothesis import provisional, strategies as st
+
+SEEN = []
+REGISTERED = []
+
+
+def register(name, strategy):
+    marker = typing.NewType(name, object)
+    st.register_type_strategy(marker, strategy)
+    REGISTERED.append(marker)
+    return marker
+
+
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+
+
+class Mode(enum.Flag):
+    READ = 1
+    WRITE = 2
+
+
+class HeldPlainly(st.SearchStrategy):
+    """Prints the object it holds with plain repr(), as a third-party strategy may."""
+
+    def __init__(self, held):
+        super().__init__()
+        self.held = held
+
+    def do_draw(self, data):
+        return self.held
+
+    def __repr__(self):
+        return f"held_plainly({self.held!r})"
+
+
+class HoldsMore(st.SearchStrategy):
+    """Holds a strategy that its representation never prints."""
+
+    def __init__(self, shown, unprinted):
+        super().__init__()
+        self.shown = shown
+        self.unprinted = unprinted
+
+    def do_draw(self, data):
+        return data.draw(self.shown)
+
+    def __repr__(self):
+        return f"gw_preservation_cases.holds_more({self.shown!r})"
+
+
+def holds_more(shown):
+    return HoldsMore(shown, provisional.domains())
+
+
+CopiedColor = register("CopiedColor", st.sampled_from(Color).map(copy.copy))
+CopiedMode = register("CopiedMode", st.sampled_from(Mode).map(copy.copy))
+SharedDomain = register("SharedDomain", st.shared(provisional.domains(), key="gw"))
+Held = register("Held", HeldPlainly(math.sqrt))
+Shown = register("Shown", holds_more(st.integers()))
+
+
+def placeholder_like_literal(label="_ghostwriter_reference_0_", f=math.sqrt):
+    assert label == "_ghostwriter_reference_0_" and f is math.sqrt, (label, f)
+    SEEN.append("placeholder_like_literal")
+
+
+def any_object(value: object):
+    SEEN.append("any_object")
+
+
+def hashable(value: collections.abc.Hashable):
+    hash(value)
+    SEEN.append("hashable")
+
+
+def sized(value: collections.abc.Sized):
+    len(value)
+    SEEN.append("sized")
+
+
+def number(value: numbers.Number):
+    SEEN.append("number")
+
+
+def exception(value: Exception):
+    assert isinstance(value, Exception), value
+    SEEN.append("exception")
+
+
+def copied_color(value: CopiedColor):
+    assert isinstance(value, Color), value
+    SEEN.append("copied_color")
+
+
+def copied_mode(value: CopiedMode):
+    assert isinstance(value, Mode), value
+    SEEN.append("copied_mode")
+
+
+def shared_domain(value: SharedDomain):
+    assert isinstance(value, str), value
+    SEEN.append("shared_domain")
+
+
+def held_plainly(value: Held):
+    assert value is math.sqrt, value
+    SEEN.append("held_plainly")
+
+
+def unprinted_part(value: Shown):
+    assert isinstance(value, int), value
+    SEEN.append("unprinted_part")
+''')
+    try:
+        yield module
+    finally:
+        for marker in module.REGISTERED:
+            _global_type_lookup.pop(marker, None)
+        st.from_type.__clear_cache()
+
+
+def test_QUAL_001_placeholder_like_literal(preservation_cases):
+    check_forms(check_generated_runs, container_cases(preservation_cases, (
+        "placeholder_like_literal",
+    )))
+
+
+def test_QUAL_001_unwritable_annotations(preservation_cases):
+    check_forms(check_generated_runs, container_cases(preservation_cases, (
+        "any_object", "hashable", "sized", "number", "exception",
+    )))
+
+
+def test_QUAL_001_plainly_printed_strategy(preservation_cases):
+    check_forms(check_generated_runs, container_cases(preservation_cases, (
+        "held_plainly",
+    )))
+
+
+def test_GW_025_sampled_enum_transform(preservation_cases):
+    check_forms(check_generated_runs, container_cases(preservation_cases, (
+        "copied_color",
+    )))
+
+
+def test_QUAL_001_sampled_flag_transform(preservation_cases):
+    check_forms(check_generated_runs, container_cases(preservation_cases, (
+        "copied_mode",
+    )))
+
+
+def test_GW_022_shared_strategy_function(preservation_cases):
+    check_forms(check_generated_runs, container_cases(preservation_cases, (
+        "shared_domain",
+    )))
+
+
+def check_no_unwritten_import(style, module, name):
+    import ast
+
+    source = ghostwriter.fuzz(getattr(module, name), style=style)
+    imported = {
+        alias.name if isinstance(node, ast.Import) else node.module
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
+    }
+    assert "hypothesis.provisional" not in imported, sorted(imported)
+    check_generated_runs(style, module, name)
+
+
+def test_QUAL_001_unprinted_part(preservation_cases):
+    check_forms(check_no_unwritten_import, container_cases(preservation_cases, (
+        "unprinted_part",
+    )))
