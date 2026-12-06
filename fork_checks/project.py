@@ -55,8 +55,15 @@ def number(value):
 
 
 def names(source):
-    return {node.name for node in ast.parse(source).body
-            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")}
+    found = [node.name for node in ast.parse(source).body
+             if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")]
+    require(len(found) == len(set(found)), "Duplicate executable test name")
+    return set(found)
+
+
+def check_current_cases(registry, source):
+    expected = names(source)
+    require(expected and expected <= registry.keys(), "Unregistered or empty current executable suite")
 
 
 def validate_run(manifest, reports, registry, suite):
@@ -106,6 +113,7 @@ def current():
             and isinstance(state["next_action"], str) and state["next_action"].strip(),
             "Invalid work selection")
     registry = load(FORK / "cases.json")
+    check_current_cases(registry, (FORK / "test_correctness.py").read_bytes())
     for name, row in registry.items():
         require(name.startswith("test_") and row["role"] in {"defect", "control"},
                 "Invalid case registry entry")
@@ -170,14 +178,15 @@ def render_comparison(data):
     lines += ["", "| Check | Owner | Role | " +
               " | ".join(e["version"] + " upstream / fork" for e in entries) + " |",
               "| --- | --- | --- | " + " | ".join("---" for _ in entries) + " |"]
-    for name in sorted(expected):
+    for name in sorted(registry):
         row = registry[name]
         owner = (f"[#{row['issue']}]({REPO}/issues/{row['issue']})"
                  if isinstance(row["issue"], int) else f"[upstream]({row['issue']})")
-        pairs = " | ".join(r["baseline"]["tests"][name]["status"] + " / " +
-                           r["candidate"]["tests"][name]["status"] for r in reports)
+        pairs = " | ".join(
+            r["baseline"]["tests"][name]["status"] + " / " + r["candidate"]["tests"][name]["status"]
+            if name in expected else "NOT OBSERVED / NOT OBSERVED" for r in reports)
         lines.append(f"| \x60{name}\x60 | {owner} | {row['role']} | {pairs} |")
-    lines += ["", "## Reproduce this checkpoint", "", "\x60\x60\x60sh",
+    lines += ["", "NOT OBSERVED means the registered check was not part of the selected historical suite.", "", "## Reproduce this checkpoint", "", "\x60\x60\x60sh",
               f"git checkout --detach {m['candidate']}",
               f"python fork_checks/compare.py --baseline {m['baseline']} "
               f"--candidate {m['candidate']} --output ../comparison", "\x60\x60\x60", "",
@@ -246,7 +255,7 @@ def record(args):
 
 def check_projections(files):
     for path, content in files.items():
-        require(path.read_text(encoding="utf-8") == content, f"Stale view: {path.name}")
+        require(path.read_bytes() == content.encode("utf-8"), f"Stale view: {path.name}")
 
 
 def main():
@@ -270,7 +279,7 @@ def main():
     files, missing = projections(data)
     if args.command == "render":
         for path, content in files.items():
-            path.write_text(content, encoding="utf-8")
+            path.write_bytes(content.encode("utf-8"))
     elif args.command == "check":
         check_projections(files)
         for name in DOCS:
@@ -304,12 +313,14 @@ def main():
                           "next_issue": state["next_issue"],
                           "tested_candidate": manifest["candidate"],
                           "tested_baseline": manifest["baseline"],
-                          "product_or_suite_changes_since_run":
-                              git("diff", "--name-only", manifest["candidate"], "HEAD", "--",
-                                  "hypothesis", "fork_checks/test_correctness.py",
-                                  "fork_checks/compare.py").decode().splitlines(),
+                          "working_suite_matches_tested": digest((FORK / "test_correctness.py").read_bytes()) == manifest["suite_sha256"],
+                          "unobserved_checks": sorted(data[1].keys() - data[4]),
+                          "tracked_product_or_suite_changes_since_run":
+                              git("diff", "--name-only", manifest["candidate"], "--",
+                                  "hypothesis", "requirements", "tooling", "pyproject.toml", "build.sh",
+                                  "fork_checks/test_correctness.py", "fork_checks/compare.py").decode().splitlines(),
                           "stale_views": [str(p.relative_to(ROOT)) for p, content in files.items()
-                                          if p.read_text(encoding="utf-8") != content],
+                                          if p.read_bytes() != content.encode("utf-8")],
                           "missing_screenshots": missing}, indent=2))
     if missing and args.command != "orient":
         print("Missing originals: " + ", ".join(missing))

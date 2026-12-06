@@ -32,6 +32,8 @@ Suite SHA-256: `f81f084c55d283c8420cd3f8b335cd1d51fe5525fab8944e966768acfb9441c6
 | `test_OTHER_001_callable_prototype` | [#11](https://github.com/jguida941/hypothesis/issues/11) | defect | FAIL / FAIL | FAIL / FAIL |
 | `test_SHARED_001_already_upstream` | [upstream](https://github.com/HypothesisWorks/hypothesis/issues/4992) | control | PASS / PASS | PASS / PASS |
 
+NOT OBSERVED means the registered check was not part of the selected historical suite.
+
 ## Reproduce this checkpoint
 
 ```sh

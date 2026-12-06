@@ -60,6 +60,20 @@ class ProjectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate job"):
             project.validate_run(manifest, self.raw, self.registry, self.suite)
 
+    def test_new_current_check_requires_registration(self):
+        project.check_current_cases(self.registry, self.suite)
+        with self.assertRaisesRegex(ValueError, "Unregistered"):
+            project.check_current_cases(self.registry, self.suite + b"\ndef test_new():\n    pass\n")
+        with self.assertRaisesRegex(ValueError, "Duplicate executable"):
+            project.names(b"def test_same(): pass\ndef test_same(): pass\n")
+
+    def test_unobserved_registered_check_is_visible(self):
+        state, registry, manifest, reports, expected = self.data
+        registry = dict(registry, test_new_case={"issue": 14, "role": "defect"})
+        view = project.render_comparison((state, registry, manifest, reports, expected))
+        self.assertIn("| `test_new_case` |", view)
+        self.assertIn("NOT OBSERVED / NOT OBSERVED", view)
+
     def test_stale_markdown_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "view.md"
@@ -68,6 +82,9 @@ class ProjectionTests(unittest.TestCase):
                 project.check_projections({path: "new"})
             path.write_text("new")
             project.check_projections({path: "new"})
+            path.write_bytes(b"new\r\n")
+            with self.assertRaisesRegex(ValueError, "Stale view"):
+                project.check_projections({path: "new\n"})
 
     def test_screenshot_presence_and_digest(self):
         with tempfile.TemporaryDirectory() as tmp:

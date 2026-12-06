@@ -15,8 +15,8 @@ One owner per question. This fork owns its public documentation, work selection 
 
 ## Work sequence
 
-1. Run `python3 -B fork_checks/project.py orient`. Inspect branch, HEAD, dirty changes, selected issue, evidence identities, and pending attachments. Read the actual issue and relevant source. The view does not authorize work.
-2. Register a new issue with reproduction, affected contract, scope, positive control and acceptance criteria before new repair work. Add the stable case name and issue link to `cases.json`. Keep one selected issue in `state.json`; change its revision when selection or next action changes.
+1. Run `python3 -B fork_checks/project.py orient`. Inspect branch, HEAD, dirty changes, selected issue, evidence identities, and pending attachments. Read the actual issue and relevant source. The view does not authorize work. Inspect the actual working suite and tracked product changes; a prior comparison does not cover them automatically.
+2. Register a new issue with reproduction, affected contract, scope, positive control and acceptance criteria before new repair work. Add the stable case name and issue link to `cases.json` in the same change as its executable test. Retain case identities and owners for historical comparisons. New registered cases outside the selected evidence display NOT OBSERVED. Keep one selected issue in `state.json`; change its revision when selection or next action changes.
 3. Reproduce upstream, repair only the responsible boundary, and run the same external checks and applicable native suite against pinned revisions. Keep the raw outputs and inspect exact failure causes. No product fix is accepted merely because integration or a workflow succeeded.
 4. Record a completed comparison using the original JSON outputs (not retyped summaries), exact baseline and candidate, and run/job/artifact IDs:
 
@@ -28,7 +28,7 @@ One owner per question. This fork owns its public documentation, work selection 
    ```
 
    The command validates case coverage, hashes, identities, completion and suite bytes; it refuses overwriting a run. It cannot authenticate a manually supplied GitHub locator. Review it against the actual producer. Retain incomplete builds separately in the owning issue and original run; do not turn them into semantic outcomes. For an existing run, retain the exact report, not a recreated one.
-5. After review, update `comparison_run` and increment the state revision. Run `python3 -B fork_checks/project.py render`, then `python3 -B fork_checks/project.py check`. A stale projection, malformed report, missing link, or incorrect screenshot is a refusal. Do not manually edit the generated comparison.
+5. After review, update `comparison_run` and increment the state revision. Run `python3 -B fork_checks/project.py render`, then `python3 -B fork_checks/project.py check`. A stale projection (including changed bytes), malformed report, unregistered current test, missing link, or incorrect screenshot is a refusal. Do not manually edit the generated comparison.
 6. Link the evidence in the owning issues. Review native regression coverage, affected controls, and actual source changes. Record acceptance or unresolved work in the issue; then select the next issue in state. Commit only the owned slice. Preserve prior evidence unchanged.
 
 ## Screenshot custody
