@@ -1710,7 +1710,7 @@ def register():
     with mock.patch.dict(_global_type_lookup):
         module.register()
         yield module
-    st.from_type.__clear_cache__()
+    st.from_type.__clear_cache()
 
 
 def import_strategy_cases(module, names):
