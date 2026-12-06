@@ -1148,3 +1148,212 @@ def test_GW_013_binary_operand_controls(binary_operand_cases):
         ("same_object", (module, "binary_same", (module.math.sqrt,), {("sqrt", "sqrt")})),
         ("numbers", (module, "binary_numbers", (1, 2), {(1, 1), (1, 2), (2, 1), (2, 2)})),
     ])
+
+
+@pytest.fixture
+def default_value_cases(tmp_path, monkeypatch):
+    return load_fixture(tmp_path, monkeypatch, "gw_default_value_cases", '''\
+import datetime
+import decimal
+import fractions
+import functools
+import operator
+import pathlib
+import typing
+
+CALLS = []
+
+
+def record(value, valid):
+    CALLS.append({"type": type(value).__module__ + "." + type(value).__qualname__,
+                  "repr": repr(value)[:180], "matches": bool(valid)})
+    assert valid, ("unexpected default", type(value), value)
+
+
+def convert(value):
+    return value + 1
+
+
+class Operations:
+    @staticmethod
+    def convert(value):
+        return value + 1
+
+    @classmethod
+    def class_convert(cls, value):
+        return value + 1
+
+    class Inner:
+        @staticmethod
+        def convert(value):
+            return value + 1
+
+
+class Payload:
+    pass
+
+
+class Sentinel:
+    def __repr__(self):
+        return "['NOT SPECIFIED']"
+
+
+SENTINEL = Sentinel()
+
+
+def named_callback(value=convert):
+    record(value, value is convert and value(2) == 3)
+
+
+def static_callback(value=Operations.convert):
+    record(value, value is Operations.convert and value(2) == 3)
+
+
+def nested_static_callback(value=Operations.Inner.convert):
+    record(value, value is Operations.Inner.convert and value(2) == 3)
+
+
+def class_callback(value=Operations.class_convert):
+    record(value, getattr(value, "__self__", None) is Operations
+           and getattr(value, "__func__", None) is Operations.class_convert.__func__
+           and value(2) == 3)
+
+
+def named_builtin(value=operator.neg):
+    record(value, value is operator.neg and value(2) == -2)
+
+
+def partial_callback(value=functools.partial(operator.add, 1)):
+    record(value, type(value) is functools.partial and value.func is operator.add
+           and value.args == (1,) and value(2) == 3)
+
+
+def generic_builtin(value=list[Payload]):
+    record(value, value == list[Payload])
+
+
+def generic_typing(value=typing.List[Payload]):
+    record(value, value == typing.List[Payload])
+
+
+def pipe_union(value=Payload | int):
+    record(value, value == (Payload | int))
+
+
+def typing_union(value=typing.Union[Payload, int]):
+    record(value, value == typing.Union[Payload, int])
+
+
+def decimal_value(value=decimal.Decimal("1.25")):
+    record(value, type(value) is decimal.Decimal and value == decimal.Decimal("1.25"))
+
+
+def fraction_value(value=fractions.Fraction(1, 3)):
+    record(value, type(value) is fractions.Fraction and value == fractions.Fraction(1, 3))
+
+
+def date_value(value=datetime.date(2020, 1, 2)):
+    record(value, type(value) is datetime.date and value == datetime.date(2020, 1, 2))
+
+
+def path_value(value=pathlib.PurePosixPath("a")):
+    record(value, type(value) is pathlib.PurePosixPath and value == pathlib.PurePosixPath("a"))
+
+
+def sentinel_value(value=SENTINEL):
+    record(value, value is SENTINEL)
+
+
+def ordinary_list(value=["NOT SPECIFIED"]):
+    record(value, type(value) is list and value == ["NOT SPECIFIED"])
+
+def plain_type(value=list):
+    record(value, value is list)
+
+def payload_type(value=Payload):
+    record(value, value is Payload)
+''')
+
+
+def check_value_default(style, module, name, allow_unfinished=False):
+    import ast
+
+    func = getattr(module, name)
+    module.CALLS.clear()
+    func()
+    assert module.CALLS and all(row["matches"] for row in module.CALLS)
+    module.CALLS.clear()
+    source = ghostwriter.fuzz(func, style=style, annotate=False)
+    if allow_unfinished:
+        strategies = [
+            keyword.value for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "given"
+            for keyword in node.keywords if keyword.arg == "value"
+        ]
+        if len(strategies) == 1 and ast.unparse(strategies[0]) == "st.nothing()":
+            assert "TODO:" in source
+            with pytest.raises(Unsatisfiable):
+                run_registered_generated(source)
+            assert not module.CALLS
+            return
+    run_registered_generated(source)
+    assert module.CALLS and all(row["matches"] for row in module.CALLS), module.CALLS
+
+
+def value_default_cases(module, names):
+    return [(name, (module, name)) for name in names]
+
+
+def test_GW_010_default_identity(default_value_cases):
+    check_forms(check_value_default, [
+        ("sentinel", (default_value_cases, "sentinel_value", True)),
+    ])
+
+
+def test_GW_010_default_control(default_value_cases):
+    check_forms(check_value_default,
+                value_default_cases(default_value_cases, ("ordinary_list",)))
+
+
+def test_GW_018_method_owners(default_value_cases):
+    check_forms(check_value_default, value_default_cases(default_value_cases, (
+        "static_callback", "nested_static_callback", "class_callback",
+    )))
+
+
+def test_GW_018_method_controls(default_value_cases):
+    check_forms(check_value_default, value_default_cases(default_value_cases, (
+        "named_callback", "named_builtin",
+    )))
+
+
+def test_GW_019_value_imports(default_value_cases):
+    check_forms(check_value_default, value_default_cases(default_value_cases, (
+        "decimal_value", "fraction_value", "date_value", "path_value",
+    )))
+
+
+def test_GW_020_generic_values(default_value_cases):
+    check_forms(check_value_default, value_default_cases(default_value_cases, (
+        "generic_builtin", "generic_typing", "typing_union",
+    )))
+
+
+def test_GW_020_pipe_union_value(default_value_cases):
+    if sys.version_info < (3, 14):
+        pytest.skip("the observed pipe-union failure requires Python 3.14 or later")
+    check_forms(check_value_default,
+                value_default_cases(default_value_cases, ("pipe_union",)))
+
+
+def test_GW_020_type_value_controls(default_value_cases):
+    names = ["plain_type", "payload_type"]
+    if sys.version_info < (3, 14):
+        names.append("pipe_union")
+    check_forms(check_value_default, value_default_cases(default_value_cases, names))
+
+
+def test_GW_021_partial_default(default_value_cases):
+    check_forms(check_value_default,
+                value_default_cases(default_value_cases, ("partial_callback",)))

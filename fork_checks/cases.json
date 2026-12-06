@@ -229,5 +229,51 @@
     "issue": 20,
     "role": "control",
     "title": "Binary operand controls"
+  },
+  "test_GW_010_default_identity": {
+    "issue": 16,
+    "role": "defect",
+    "title": "Identity-sensitive default"
+  },
+  "test_GW_010_default_control": {
+    "issue": 16,
+    "role": "control",
+    "title": "Ordinary list default"
+  },
+  "test_GW_018_method_owners": {
+    "issue": 25,
+    "role": "defect",
+    "title": "Class-owned callable defaults"
+  },
+  "test_GW_018_method_controls": {
+    "issue": 25,
+    "role": "control",
+    "title": "Named callable defaults"
+  },
+  "test_GW_019_value_imports": {
+    "issue": 26,
+    "role": "defect",
+    "title": "Standalone value imports"
+  },
+  "test_GW_020_generic_values": {
+    "issue": 27,
+    "role": "defect",
+    "title": "Parameterized type values"
+  },
+  "test_GW_020_pipe_union_value": {
+    "issue": 27,
+    "role": "defect",
+    "title": "Pipe union value on Python 3.14",
+    "min_python": "3.14"
+  },
+  "test_GW_020_type_value_controls": {
+    "issue": 27,
+    "role": "control",
+    "title": "Ordinary type values"
+  },
+  "test_GW_021_partial_default": {
+    "issue": 28,
+    "role": "defect",
+    "title": "Partial callable default imports"
   }
 }
