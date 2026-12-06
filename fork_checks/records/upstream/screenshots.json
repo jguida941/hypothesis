@@ -1,0 +1,14 @@
+[
+  {
+    "file": "pr-5000.png",
+    "sha256": "b0caa9ae07b983382de3d03605fa64c94686118ec7412091adaae590e5250c32",
+    "source": "https://github.com/HypothesisWorks/hypothesis/pull/5000#issuecomment-7447905628",
+    "title": "PR #5000: decision and rationale"
+  },
+  {
+    "file": "pr-5006.png",
+    "sha256": "3ed55a2d81017cec23c97e51bed2e4099b153588740d771ea223afac742f7a13",
+    "source": "https://github.com/HypothesisWorks/hypothesis/pull/5006#issuecomment-7447918599",
+    "title": "PR #5006: declined independent contribution"
+  }
+]

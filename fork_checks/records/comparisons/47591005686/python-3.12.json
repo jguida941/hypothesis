@@ -1,0 +1,146 @@
+{
+  "python": "3.12.16 (main, Oct 26 2026, 02:48:44) [GCC 15.2.0]",
+  "suite_sha256": "f81f084c55d283c8420cd3f8b335cd1d51fe5525fab8944e966768acfb9441c6",
+  "baseline": {
+    "revision": "4667e406e2370db04d307f569294e02ed985a59b",
+    "complete": true,
+    "tests": {
+      "test_GW_001_literals": {
+        "status": "FAIL",
+        "message": "AssertionError: st.lists()\nassert 'st.lists()' in ('text', 'binary', 'lists()')\nFailing test case: test_fuzz_takes_modes(\n    mode='st.lists()',  # or any other generated value\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AEEA') as a decorator on your test function"
+      },
+      "test_GW_001_strategy_reference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_002_local_binding": {
+        "status": "FAIL",
+        "message": "AssertionError: <function text at 0x7c8070232700>\nassert <function text at 0x7c8070232700> == 1\n +  where <function text at 0x7c8070232700> = <function <lambda> at 0x7c806f8dc7c0>()\nFailing test case: test_fuzz_takes_callback(\n    callback=lambda text=1: <unknown>,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_003_distinct_captures": {
+        "status": "FAIL",
+        "message": "AssertionError: {<module 'fractions' from '/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/fractions.py'>}\nassert {<module 'fra...ractions.py'>} == {<module 'fra...7c80702b0720>}\n  \n  Extra items in the right set:\n  <function fractions at 0x7c80702b0720>\n  \n  Full diff: (-: missing in left side, +: extra in left side)\n    {\n  -     <function fractions at 0x7c80702b0720>,\n        <module 'fractions' from '/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/fractions.py'>,\n    }"
+      },
+      "test_GW_004_module_prefixes": {
+        "status": "FAIL",
+        "message": "AssertionError: marker\nassert 'marker' == 'builtins.marker'\n  \n  - builtins.marker\n  + marker\nFailing test case: test_fuzz_takes_prefix(\n    value='marker',\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_005_debug_label": {
+        "status": "FAIL",
+        "message": "AssertionError: len(xs)=1\nassert 'len(xs)=1' == 'builtins.len(xs)=1'\n  \n  - builtins.len(xs)=1\n  + len(xs)=1\nFailing test case: test_fuzz_takes_debug(\n    callback=lambda xs: <unknown>,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_005_nested_format": {
+        "status": "FAIL",
+        "message": "AssertionError: assert 'len([])=0|(l...len([1, 2])=2' == 'builtins.len...len([1, 2])=2'\n  \n  - builtins.len([])=0|(builtins.len([1]) \n  + len([])=0|(len([1]) \n  - ) = 1|builtins.len([1, 2])=2\n  ?       ---------\n  + ) = 1|len([1, 2])=2\nFailing test case: test_fuzz_takes_nested_debug(\n    callback=lambda obj: <unknown>,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_006_cleanup_literals": {
+        "status": "FAIL",
+        "message": "AssertionError: \nassert '' == '.filter(_can_hash)'\n  \n  - .filter(_can_hash)\nFailing test case: test_fuzz_takes_cleanup(\n    a='',\n    b='lambda x: ...)',\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_GW_007_template_expression": {
+        "status": "SKIP",
+        "message": "requires Python 3.14 template strings"
+      },
+      "test_GW_008_callback_default": {
+        "status": "FAIL",
+        "message": "hypothesis.errors.Unsatisfiable: Cannot generate test cases from empty strategy: callback=nothing()"
+      },
+      "test_GW_009_user_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: (<class 'filter_example.Result'>, [<class 'filter_example.Result'>])\nFailing test case: test_fuzz_target(\n    item=filter_example.Result,\n    items=[filter_example.Result],\n    predicate=_can_hash,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_OTHER_001_callable_prototype": {
+        "status": "FAIL",
+        "message": "AttributeError: 'Callback' object has no attribute '__name__'. Did you mean: '__ne__'?\nwhile generating 'callback' from functions(like=<test_correctness.test_OTHER_001_callable_prototype.<locals>.Callback object at 0x7c806f9392b0>, returns=just(b'generated'))"
+      },
+      "test_SHARED_001_already_upstream": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_001_explicit_placeholder": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_002_known_inference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_003_property_choice": {
+        "status": "PASS",
+        "message": ""
+      }
+    },
+    "pytest_exit": 1
+  },
+  "candidate": {
+    "revision": "cd37285cc0166a6a1f693bc8aee205869092b0c7",
+    "complete": true,
+    "tests": {
+      "test_GW_001_literals": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_001_strategy_reference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_002_local_binding": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_003_distinct_captures": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_004_module_prefixes": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_005_debug_label": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_005_nested_format": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_006_cleanup_literals": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_GW_007_template_expression": {
+        "status": "SKIP",
+        "message": "requires Python 3.14 template strings"
+      },
+      "test_GW_008_callback_default": {
+        "status": "FAIL",
+        "message": "hypothesis.errors.Unsatisfiable: Cannot generate test cases from empty strategy: callback=nothing()"
+      },
+      "test_GW_009_user_filter": {
+        "status": "FAIL",
+        "message": "AssertionError: (<class 'filter_example.Result'>, [<class 'filter_example.Result'>])\nFailing test case: test_fuzz_target(\n    item=filter_example.Result,\n    items=[filter_example.Result],\n    predicate=_can_hash,\n)\n\nYou can reproduce this test case by temporarily adding @reproduce_failure('6.170.29', b'AA==') as a decorator on your test function"
+      },
+      "test_OTHER_001_callable_prototype": {
+        "status": "FAIL",
+        "message": "AttributeError: 'Callback' object has no attribute '__name__'. Did you mean: '__ne__'?\nwhile generating 'callback' from functions(like=<test_correctness.test_OTHER_001_callable_prototype.<locals>.Callback object at 0x732665fea930>, returns=just(b'generated'))"
+      },
+      "test_SHARED_001_already_upstream": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_001_explicit_placeholder": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_002_known_inference": {
+        "status": "PASS",
+        "message": ""
+      },
+      "test_EDU_003_property_choice": {
+        "status": "PASS",
+        "message": ""
+      }
+    },
+    "pytest_exit": 1
+  }
+}

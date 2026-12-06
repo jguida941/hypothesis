@@ -1,0 +1,40 @@
+# Fork development process
+
+One owner per question. This is a small fork-specific process, adapted from the reviewed Repo Views, CI Hub and SemReview documentation and projection patterns. It does not copy those projects' private workflows or native assurance methods.
+
+| Question | Owner |
+| --- | --- |
+| What is the fork for? | [README](../README.md) and [mission](../MISSION.md) (principles) |
+| Why was it created? | [Upstream record](UPSTREAM.md) and original sources |
+| What is selected and next? | [state.json](state.json), not chat or handoff Markdown |
+| What must each defect establish? | [Owning GitHub issue](https://github.com/jguida941/hypothesis/issues) |
+| Which executable check belongs to which issue? | [cases.json](cases.json) |
+| What happened at a particular revision? | Original [comparison reports](records/comparisons/) and linked run artifacts |
+| How are results displayed? | Generated [comparison](../CORRECTNESS_LOG.md), never an independently edited result |
+| What does the product actually do? | Product source and native tests at the inspected revision |
+
+## Work sequence
+
+1. Run `python3 -B fork_checks/project.py orient`. Inspect branch, HEAD, dirty changes, selected issue, evidence identities, and pending attachments. Read the actual issue and relevant source. The view does not authorize work.
+2. Register a new issue with reproduction, affected contract, scope, positive control and acceptance criteria before new repair work. Add the stable case name and issue link to `cases.json`. Keep one selected issue in `state.json`; change its revision when selection or next action changes.
+3. Reproduce upstream, repair only the responsible boundary, and run the same external checks and applicable native suite against pinned revisions. Keep the raw outputs and inspect exact failure causes. No product fix is accepted merely because integration or a workflow succeeded.
+4. Record a completed comparison using the original JSON outputs (not retyped summaries), exact baseline and candidate, and run/job/artifact IDs:
+
+   ```sh
+   python3 -B fork_checks/project.py record --run RUN_ID \
+     --baseline BASE_SHA --candidate CANDIDATE_SHA \
+     --report 3.12 JOB_ID ARTIFACT_ID /path/to/3.12/comparison.json \
+     --report 3.14 JOB_ID ARTIFACT_ID /path/to/3.14/comparison.json
+   ```
+
+   The command validates case coverage, hashes, identities, completion and suite bytes; it refuses overwriting a run. It cannot authenticate a manually supplied GitHub locator. Review it against the actual producer. Retain incomplete builds separately in the owning issue and original run; do not turn them into semantic outcomes. For an existing run, retain the exact report, not a recreated one.
+5. After review, update `comparison_run` and increment the state revision. Run `python3 -B fork_checks/project.py render`, then `python3 -B fork_checks/project.py check`. A stale projection, malformed report, missing link, or incorrect screenshot is a refusal. Do not manually edit the generated comparison.
+6. Link the evidence in the owning issues. Review native regression coverage, affected controls, and actual source changes. Record acceptance or unresolved work in the issue; then select the next issue in state. Commit only the owned slice. Preserve prior evidence unchanged.
+
+## Screenshot custody
+
+Copy the original user-provided PNGs to `fork_checks/records/upstream/pr-5000.png` and `fork_checks/records/upstream/pr-5006.png` without editing them. The registered SHA-256 values are in [screenshots.json](records/upstream/screenshots.json). Render to generate image links to original comments. The strict check exits 2 while either is missing. `check --allow-missing-screenshots` validates other structure only; it does not satisfy screenshot acceptance.
+
+## Check boundaries
+
+The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream baseline and use a scoped fork branch or the designated integration branch. No automatically scheduled repair, upstream write or acceptance.

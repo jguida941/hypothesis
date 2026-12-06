@@ -1,0 +1,34 @@
+name: Fork documentation checks
+on:
+  push:
+    branches: [integration/ghostwriter-correctness]
+    paths:
+      - 'README.md'
+      - 'MISSION.md'
+      - 'AGENTS.md'
+      - 'CORRECTNESS_LOG.md'
+      - 'fork_checks/project.py'
+      - 'fork_checks/state.json'
+      - 'fork_checks/cases.json'
+      - 'fork_checks/records/**'
+      - 'fork_checks/*.md'
+      - '.github/workflows/fork-documentation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository == 'jguida941/hypothesis'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -B fork_checks/project.py orient
+      - run: python3 -B fork_checks/project.py check

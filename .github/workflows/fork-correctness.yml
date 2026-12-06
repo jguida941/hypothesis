@@ -3,7 +3,8 @@ on:
   push:
     branches: [integration/ghostwriter-correctness]
     paths:
-      - 'fork_checks/**'
+      - 'fork_checks/compare.py'
+      - 'fork_checks/test_correctness.py'
       - '.github/workflows/fork-correctness.yml'
       - 'hypothesis/src/hypothesis/extra/ghostwriter.py'
   workflow_dispatch:

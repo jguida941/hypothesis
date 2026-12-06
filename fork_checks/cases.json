@@ -1,0 +1,66 @@
+{
+  "test_GW_001_literals": {
+    "issue": 2,
+    "role": "defect"
+  },
+  "test_GW_001_strategy_reference": {
+    "issue": 2,
+    "role": "control"
+  },
+  "test_GW_002_local_binding": {
+    "issue": 3,
+    "role": "defect"
+  },
+  "test_GW_003_distinct_captures": {
+    "issue": 4,
+    "role": "defect"
+  },
+  "test_GW_004_module_prefixes": {
+    "issue": 5,
+    "role": "defect"
+  },
+  "test_GW_005_debug_label": {
+    "issue": 6,
+    "role": "defect"
+  },
+  "test_GW_005_nested_format": {
+    "issue": 6,
+    "role": "defect"
+  },
+  "test_GW_006_cleanup_literals": {
+    "issue": 7,
+    "role": "defect"
+  },
+  "test_GW_007_template_expression": {
+    "issue": 8,
+    "role": "defect"
+  },
+  "test_GW_008_callback_default": {
+    "issue": 9,
+    "role": "defect"
+  },
+  "test_GW_009_user_filter": {
+    "issue": 10,
+    "role": "defect"
+  },
+  "test_OTHER_001_callable_prototype": {
+    "issue": 11,
+    "role": "defect"
+  },
+  "test_SHARED_001_already_upstream": {
+    "issue": "https://github.com/HypothesisWorks/hypothesis/issues/4992",
+    "role": "control"
+  },
+  "test_EDU_001_explicit_placeholder": {
+    "issue": 13,
+    "role": "control"
+  },
+  "test_EDU_002_known_inference": {
+    "issue": 13,
+    "role": "control"
+  },
+  "test_EDU_003_property_choice": {
+    "issue": 13,
+    "role": "control"
+  }
+}
