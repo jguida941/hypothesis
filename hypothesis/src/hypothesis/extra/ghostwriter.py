@@ -1127,7 +1127,9 @@ def _make_test_body(
 def _annotate_args(
     argnames: Iterable[str], funcs: Iterable[Callable], imports: ImportSet
 ) -> Iterable[str]:
-    arg_parameters: defaultdict[str, set[Any]] = defaultdict(set)
+    # A dict used as an ordered set keeps the annotations in the order of `funcs`.
+    # The iteration order of a set of types varies from one run to the next.
+    arg_parameters: defaultdict[str, dict[Any, None]] = defaultdict(dict)
     for func in funcs:
         try:
             params = tuple(get_signature(func, eval_str=True).parameters.values())
@@ -1137,7 +1139,7 @@ def _annotate_args(
         else:
             for key, param in _params_to_dict(params).items():
                 if param.annotation != inspect.Parameter.empty:
-                    arg_parameters[key].add(param.annotation)
+                    arg_parameters[key][param.annotation] = None
 
     for argname in argnames:
         parameters = arg_parameters.get(argname)
