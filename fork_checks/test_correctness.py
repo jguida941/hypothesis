@@ -135,6 +135,17 @@ def test_GW_005_debug_label():
     fuzz(takes_debug)
 
 
+def test_GW_005_debug_label_lambda(tmp_path, monkeypatch):
+    module = load_fixture(
+        tmp_path, monkeypatch, "debug_lambda_example",
+        'import builtins\n'
+        'def target(callback=lambda xs: f"{builtins.len(xs)=}"):\n'
+        '    assert callback([0]) == "builtins.len(xs)=1", callback([0])\n',
+    )
+    module.target()
+    fuzz(module.target)
+
+
 class NestedDebugDefault:
     def __repr__(self):
         return (
@@ -160,6 +171,29 @@ def test_GW_005_nested_format():
         pytest.skip("requires PEP 701")
     takes_nested_debug()
     fuzz(takes_nested_debug)
+
+
+def test_GW_005_nested_format_lambda(tmp_path, monkeypatch):
+    if sys.version_info < (3, 12):
+        pytest.skip("requires PEP 701")
+    module = load_fixture(
+        tmp_path, monkeypatch, "nested_debug_lambda_example",
+        'import builtins\n'
+        'SOURCE = (\n'
+        '    \'lambda obj: f"""{builtins.len([])=}|{obj:{(builtins.len([1])\'\n'
+        '    \' # nested field\\n) = }}|{builtins.len([1, 2])=}"""\'\n'
+        ')\n'
+        'class EchoSpec:\n'
+        '    def __format__(self, spec):\n'
+        '        return spec\n'
+        'def target(callback=lambda obj: f"""{builtins.len([])=}|'
+        '{obj:{(builtins.len([1]) # nested field\n'
+        ') = }}|{builtins.len([1, 2])=}"""):\n'
+        '    obj = EchoSpec()\n'
+        '    assert callback(obj) == eval(SOURCE)(obj), callback(obj)\n',
+    )
+    module.target()
+    fuzz(module.target)
 
 
 def takes_cleanup(a=".filter(_can_hash)", b="lambda x: <unknown>)"):
@@ -221,6 +255,25 @@ def test_GW_009_user_filter(tmp_path, monkeypatch):
         '        return Result("ok")\n'
         'def target(item=Result("ok"), items=[Result("ok")], predicate=_can_hash):\n'
         '    assert (item, items) == ("ok", ["ok"]), (item, items)\n',
+    )
+    module.target()
+    fuzz(module.target)
+
+
+def test_GW_009_user_filter_lambda(tmp_path, monkeypatch):
+    module = load_fixture(
+        tmp_path, monkeypatch, "filter_lambda_example",
+        'def _can_hash(value):\n'
+        '    return True\n'
+        'class Result(str):\n'
+        '    @staticmethod\n'
+        '    def filter(predicate):\n'
+        '        assert predicate("ok")\n'
+        '        return Result("ok")\n'
+        'def target(make=lambda kind: kind.filter(_can_hash), predicate=_can_hash):\n'
+        '    made = make(Result)\n'
+        '    assert made == "ok" and type(made) is Result, made\n'
+        '    assert predicate is _can_hash\n',
     )
     module.target()
     fuzz(module.target)

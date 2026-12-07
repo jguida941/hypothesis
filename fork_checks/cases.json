@@ -29,10 +29,20 @@
     "role": "defect",
     "title": "Debug f-string label"
   },
+  "test_GW_005_debug_label_lambda": {
+    "issue": 6,
+    "role": "defect",
+    "title": "Debug f-string label in a lambda"
+  },
   "test_GW_005_nested_format": {
     "issue": 6,
     "role": "defect",
     "title": "Nested format specification"
+  },
+  "test_GW_005_nested_format_lambda": {
+    "issue": 6,
+    "role": "defect",
+    "title": "Nested debug field in a lambda"
   },
   "test_GW_006_cleanup_literals": {
     "issue": 7,
@@ -54,6 +64,11 @@
     "issue": 10,
     "role": "defect",
     "title": "User filter call"
+  },
+  "test_GW_009_user_filter_lambda": {
+    "issue": 10,
+    "role": "defect",
+    "title": "User filter call in a lambda"
   },
   "test_OTHER_001_callable_prototype": {
     "issue": 11,
