@@ -38,5 +38,7 @@ cannot be written as source code, such as an instance of a class whose ``repr``
 does not build an equal object.  The test now passes the default which the
 function itself holds.  Previously it could pass a different object, use a name
 which was not imported, or leave ``st.nothing()`` to be filled in.
+Any other value which cannot be written is left as ``st.nothing()`` to be
+filled in, and is no longer written as whatever its ``repr`` evaluates to.
 
 Thanks to Justin Guida for this fix!
