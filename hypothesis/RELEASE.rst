@@ -21,7 +21,8 @@ share a name, objects that share a name with something else which the test
 imports, methods, partial functions, enum members, values nested inside other
 strategies, and parametrised types or large collections used as values.
 Names used inside a lambda function are now imported or qualified according to
-the objects they refer to.
+the objects they refer to, including a lambda function held by a partial
+function or by a collection.
 
 It also fixes the type annotations which the Ghostwriter writes for the
 arguments of a test when an annotation holds a nested class, an enum member,

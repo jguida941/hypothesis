@@ -14,6 +14,7 @@ import cmath
 import dataclasses
 import enum
 import fractions
+import functools
 import importlib
 import inspect
 import json
@@ -1460,6 +1461,21 @@ def test_annotation_which_cannot_be_written_is_left_out(monkeypatch):
     source_code = ghostwriter.fuzz(identity)
     assert "def test_fuzz_identity(value) -> None:" in source_code
     get_test_function(source_code)
+
+
+def test_lambdas_held_by_other_values_are_written(monkeypatch):
+    results = set()
+
+    def target(
+        x: int,
+        add=functools.partial(lambda a, b: a + b, 1),
+        double=(lambda v: v * 2,),
+    ):
+        results.add((add(2), double[0](2)))
+
+    module_holding(monkeypatch, "held_lambdas", target=target)
+    get_test_function(ghostwriter.fuzz(target))()
+    assert results == {(3, 4)}
 
 
 def test_text_equal_to_a_name_used_while_writing_is_kept():

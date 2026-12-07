@@ -856,6 +856,14 @@ def _lambda_source(function, references):
     return edits.render(tree)
 
 
+def _held_source(value, references):
+    """Return source for a value which another value holds, or None."""
+    source = _value_source(value, references)
+    if source is None and (source := _lambda_source(value, references)) is not None:
+        source = f"({source})"
+    return source
+
+
 def _value_source(value, references):
     """Return source built from a known value itself, or None."""
     kind = type(value)
@@ -866,7 +874,7 @@ def _value_source(value, references):
     if kind in (tuple, list) or (kind in (set, frozenset, dict) and value):
         entries = value.items() if kind is dict else ((item,) for item in value)
         parts = [
-            [_value_source(part, references) for part in entry] for entry in entries
+            [_held_source(part, references) for part in entry] for entry in entries
         ]
         if any(source is None for entry in parts for source in entry):
             return None
@@ -880,9 +888,9 @@ def _value_source(value, references):
         owner = _reference(kind, references)
         return owner and f"{owner}.{value.name}"
     if isinstance(value, functools.partial):
-        parts = [_value_source(v, references) for v in (value.func, *value.args)]
+        parts = [_held_source(v, references) for v in (value.func, *value.args)]
         parts += [
-            (source := _value_source(v, references)) and f"{k}={source}"
+            (source := _held_source(v, references)) and f"{k}={source}"
             for k, v in value.keywords.items()
         ]
         if None in parts:
