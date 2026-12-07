@@ -1472,6 +1472,59 @@ def test_from_type_fallback_is_written_without_type_variables():
     )
 
 
+def takes_parametrised(value: Parametrised[T]):
+    pass
+
+
+@pytest.mark.parametrize("for_plain_class", ["raises", "is empty"])
+def test_from_type_fallback_does_not_resolve_the_class_without_type_variables(
+    for_plain_class,
+):
+    def resolve(thing):
+        if get_args(thing):
+            # Not written from its repr, so the fallback is used
+            return just(object())
+        if for_plain_class == "raises":
+            raise RuntimeError
+        return st.nothing()
+
+    with temp_registered(Parametrised, resolve):
+        source_code = ghostwriter.equivalent(takes_parametrised, takes_int)
+    assert "value=st.one_of(st.from_type(Parametrised), st.integers())" in source_code
+
+
+def test_strategy_from_a_function_named_from_type_keeps_its_type_variables(
+    monkeypatch,
+):
+    arguments = []
+
+    @st.composite
+    def from_type(draw, kind):
+        arguments.append(kind)
+        return draw(just(kind))
+
+    class Box(Generic[T]):
+        pass
+
+    class Owner:
+        pass
+
+    def target(value: Owner):
+        pass
+
+    module_holding(
+        monkeypatch,
+        "own_from_type",
+        from_type=from_type,
+        Box=Box,
+        Owner=Owner,
+        target=target,
+    )
+    with temp_registered(Owner, from_type(Box[T])):
+        get_test_function(ghostwriter.fuzz(target))()
+    assert set(arguments) == {Box[T]}
+
+
 @pytest.mark.parametrize(
     "docstring, expected",
     [
