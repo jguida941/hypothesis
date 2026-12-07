@@ -1058,13 +1058,15 @@ def _structure(strategy):
     return imports, strategy._repr_with(show), leaves
 
 
-def _valid_syntax_repr(strategy, *, qualified=False, references=None, unwritten=None):
+def _valid_syntax_repr(
+    strategy, *, qualified=False, references=None, unwritten=None, funcs=()
+):
     prefix = "st." if qualified else ""
     shared = references is not None
     references = references if shared else {}
     unwritten = [] if unwritten is None else unwritten
     try:
-        imports, source = _strategy_repr(strategy, prefix, references, unwritten)
+        imports, source = _strategy_repr(strategy, prefix, references, unwritten, funcs)
     except (SyntaxError, RecursionError, InvalidArgument):
         return set(), f"{prefix}nothing()"
     # A caller which merges several expressions spells their references together.
@@ -1088,7 +1090,25 @@ def _imports_for_strategy(strategy):
     return _valid_syntax_repr(strategy)[0]
 
 
-def _strategy_repr(strategy, prefix, references, unwritten):
+def _default_source(value, funcs, references):
+    """Return source for the default which one of ``funcs`` holds, if it is ``value``.
+
+    A default lives in its function.  The test says where, and builds nothing,
+    so the function is given the very object.  None, if no function holds it.
+    """
+    for func in funcs:
+        try:
+            params = inspect.signature(func).parameters
+        except (TypeError, ValueError):
+            continue
+        for name, param in params.items():
+            if param.default is value and (owner := _reference(func, references)):
+                signature = f"{_reference(inspect, references)}.signature({owner})"
+                return f"{signature}.parameters[{name!r}].default"
+    return None
+
+
+def _strategy_repr(strategy, prefix, references, unwritten, funcs=()):
     # Some callers already supply source, such as the shared operands variable.
     if isinstance(strategy, str):
         return set(), _st_strategy_names(strategy) if prefix else strategy
@@ -1109,7 +1129,7 @@ def _strategy_repr(strategy, prefix, references, unwritten):
             # Qualify each branch before comparing its source. Two callbacks
             # with identical spelling can refer to different objects.
             branch_imports, source = _strategy_repr(
-                branch, prefix, references, unwritten
+                branch, prefix, references, unwritten, funcs
             )
             sources.setdefault(source, branch_imports)
         imports = set().union(*sources.values())
@@ -1134,12 +1154,16 @@ def _strategy_repr(strategy, prefix, references, unwritten):
     checked = {}
     for name, value in leaves.items():
         if isinstance(value, st.SearchStrategy):
-            more, checked[name] = _strategy_repr(value, prefix, references, unwritten)
+            more, checked[name] = _strategy_repr(
+                value, prefix, references, unwritten, funcs
+            )
             imports |= more
         elif (found := _value_source(value, references)) is not None:
             checked[name] = found
         elif (found := _lambda_source(value, references)) is not None:
             r = r.replace(name, found)
+        elif (found := _default_source(value, funcs, references)) is not None:
+            checked[name] = found
         else:
             if value is not _can_hash:  # removed by name below, never written
                 unwritten.append(value)
@@ -1387,7 +1411,12 @@ def _make_test_body(
             )
         # The references are spelled by _make_test, once the whole module is known.
         reprs = [
-            (k, *_valid_syntax_repr(v, qualified=True, references=references))
+            (
+                k,
+                *_valid_syntax_repr(
+                    v, qualified=True, references=references, funcs=funcs
+                ),
+            )
             for k, v in given_strategies.items()
         ]
         given_args = ", ".join(f"{k}={source}" for k, _, source in reprs)
@@ -2386,7 +2415,7 @@ def _make_binop_body(
     # Two operands are the same strategy only if they are written the same way
     # from the objects they hold; their display representations can coincide.
     written = [
-        _valid_syntax_repr(s, qualified=True, references=references)[1]
+        _valid_syntax_repr(s, qualified=True, references=references, funcs=(func,))[1]
         for s in (operands, b)
     ]
     if written[0] != written[1]:
@@ -2505,7 +2534,7 @@ def _make_binop_body(
         maker(do.__name__ + "_distributes_over", "abc", "\n".join(dist_parts))
 
     operands_imports, operands_repr = _valid_syntax_repr(
-        operands, qualified=True, references=references
+        operands, qualified=True, references=references, funcs=(func,)
     )
     all_imports.update(operands_imports)
     classdef = ""

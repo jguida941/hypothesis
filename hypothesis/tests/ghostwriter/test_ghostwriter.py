@@ -141,37 +141,50 @@ class FormattedDefault:
         return f"builtins.len(xs)={len(xs)} {{'if': 1}} {chr(160)}"
 
 
-def takes_formatted_default(callback=FormattedDefault()):
-    assert callback([0]) == "builtins.len(xs)=1 {'if': 1} \xa0"
+def takes_debug_label(callback=lambda xs: f"{builtins.len(xs)=}"):
+    assert callback([0]) == "builtins.len(xs)=1"
 
 
-def test_preserves_debug_labels_and_keyword_spelling():
-    get_test_function(ghostwriter.fuzz(takes_formatted_default))()
+def test_preserves_debug_labels():
+    get_test_function(ghostwriter.fuzz(takes_debug_label))()
 
 
-class NestedDebugCallback:
-    def __repr__(self):
-        return (
-            'lambda obj: f"""{builtins.len([])=}|{obj:{(builtins.len([1])'
-            ' # nested field\n) = }}|{builtins.len([1, 2])=}"""'
-        )
-
-    def __call__(self, obj):
-        return eval(repr(self))(obj)
+def test_spelling_a_reference_keeps_the_text_around_it():
+    references = {}
+    name = ghostwriter._reference(cmath.sqrt, references)
+    source = f"""dict(𝚒𝚏={name}, text=f"{{builtins.len(xs)=}} {{'\xa0'}}")"""
+    written = ghostwriter._spell(references, set(), source)[1]
+    assert written == source.replace(name, "sqrt")
 
 
-def takes_nested_debug_callback(callback=NestedDebugCallback()):
-    class EchoSpec:
-        def __format__(self, spec):
-            return spec
+NESTED_DEBUG_MODULE = '''\
+import builtins
 
+SOURCE = (
+    'lambda obj: f"""{builtins.len([])=}|{obj:{(builtins.len([1])'
+    ' # nested field\\n) = }}|{builtins.len([1, 2])=}"""'
+)
+
+
+class EchoSpec:
+    def __format__(self, spec):
+        return spec
+
+
+def target(callback=lambda obj: f"""{builtins.len([])=}|{obj:{(builtins.len([1]) # nested field
+) = }}|{builtins.len([1, 2])=}"""):
     obj = EchoSpec()
-    assert callback(obj) == NestedDebugCallback()(obj)
+    assert callback(obj) == eval(SOURCE)(obj)
+'''
 
 
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="requires PEP 701")
-def test_nested_debug_field_preserves_the_format_spec():
-    get_test_function(ghostwriter.fuzz(takes_nested_debug_callback))()
+def test_nested_debug_field_preserves_the_format_spec(tmp_path, monkeypatch):
+    (tmp_path / "nested_debug.py").write_text(NESTED_DEBUG_MODULE, encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "nested_debug", raising=False)
+    target = importlib.import_module("nested_debug").target
+    get_test_function(ghostwriter.fuzz(target))()
 
 
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="requires PEP 701")
@@ -1519,6 +1532,103 @@ def test_dataclass_instance_is_written_from_its_fields(monkeypatch):
 def test_instance_of_a_class_named_like_its_module_is_written(monkeypatch):
     held = datetime.datetime(2020, 1, 2, tzinfo=datetime.UTC)
     assert set(received_by(monkeypatch, held)) == {held}
+
+
+@dataclasses.dataclass
+class Doubling:
+    x: int
+
+    def __post_init__(self):
+        self.x *= 2
+
+
+@dataclasses.dataclass
+class OwnInit:
+    a: int
+    b: int
+
+    def __init__(self, a, b):
+        self.a, self.b = b, a
+
+
+@dataclasses.dataclass(eq=False)
+class ByIdentity:
+    tag: int
+
+
+class Word(str):
+    pass
+
+
+NOT_WHAT_THEY_DISPLAY = [
+    Doubling(x=1),
+    OwnInit(1, 2),
+    ByIdentity(tag=1),
+    Word("a"),
+    FormattedDefault(),
+    (Doubling(x=1),),
+    Pair(low=Doubling(x=1), high=None),
+    functools.partial(print, Doubling(x=1)),
+    object(),
+]
+
+
+@pytest.mark.parametrize(
+    "held", NOT_WHAT_THEY_DISPLAY, ids=lambda held: type(held).__name__
+)
+def test_default_which_cannot_be_written_is_the_one_the_function_holds(
+    monkeypatch, held
+):
+    received = []
+
+    # Naming its class binds the name which the value displays
+    def target(x: int, value=held, kind=type(held)):
+        received.append(value)
+
+    module_holding(monkeypatch, "held_default", target=target)
+    get_test_function(ghostwriter.fuzz(target))()
+    assert received
+    assert all(value is held for value in received)
+
+
+def test_default_which_cannot_be_written_is_passed_in_any_position(monkeypatch):
+    held = Doubling(x=1)
+    received = {"only": [], "by_position": [], "by_keyword": []}
+
+    def only(value=held):
+        received["only"].append(value)
+
+    def by_position(x: int, value=held, /):
+        received["by_position"].append(value)
+
+    def by_keyword(x: int, *, value=held):
+        received["by_keyword"].append(value)
+
+    functions = {"only": only, "by_position": by_position, "by_keyword": by_keyword}
+    module_holding(monkeypatch, "held_default", **functions)
+    for function in functions.values():
+        get_test_function(ghostwriter.fuzz(function))()
+    for values in received.values():
+        assert values
+        assert all(value is held for value in values)
+
+
+def test_defaults_of_an_argument_shared_by_two_functions_are_passed_to_both(
+    monkeypatch,
+):
+    held = Doubling(x=1), Doubling(x=2)
+    received = [], []
+
+    def one(value=held[0]):
+        received[0].append(value)
+
+    def other(value=held[1]):
+        received[1].append(value)
+
+    module_holding(monkeypatch, "held_default", one=one, other=other)
+    get_test_function(ghostwriter.equivalent(one, other))()
+    assert all(a is b for a, b in zip(*received, strict=True))
+    assert {id(value) for value in received[0]} == {id(held[0]), id(held[1])}
 
 
 def test_text_equal_to_a_name_used_while_writing_is_kept():

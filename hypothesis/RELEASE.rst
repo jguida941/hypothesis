@@ -33,4 +33,10 @@ something that is not a module, or not be written at all.  An annotation which
 cannot be written is left out, and so is the annotation of an argument shared
 by several functions if any part of it cannot be written.
 
+It also fixes generated tests for a function with a default value which
+cannot be written as source code, such as an instance of a class whose ``repr``
+does not build an equal object.  The test now passes the default which the
+function itself holds.  Previously it could pass a different object, use a name
+which was not imported, or leave ``st.nothing()`` to be filled in.
+
 Thanks to Justin Guida for this fix!
