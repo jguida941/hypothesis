@@ -115,6 +115,7 @@ from hypothesis.internal.reflection import (
     nicerepr,
     repr_call,
     required_args,
+    show_as_usual,
 )
 from hypothesis.internal.validation import (
     check_type,
@@ -1174,9 +1175,12 @@ class BuildsStrategy(SearchStrategy[Ex]):
         fixed_dictionaries(self.kwargs).validate()
 
     def __repr__(self) -> str:
-        bits = [get_pretty_function_description(self.target)]
-        bits.extend(map(repr, self.args))
-        bits.extend(f"{k}={v!r}" for k, v in self.kwargs.items())
+        return self._repr_with(show_as_usual)
+
+    def _repr_with(self, show):
+        bits = [show(self.target, get_pretty_function_description)]
+        bits.extend(show(arg, repr) for arg in self.args)
+        bits.extend(f"{k}={show(v, repr)}" for k, v in self.kwargs.items())
         return f"builds({', '.join(bits)})"
 
 

@@ -1362,6 +1362,21 @@ def test_registered_strategy_is_unchanged_by_ghostwriting():
     assert set(arguments) == {Parametrised[T]}
 
 
+def test_strategy_made_without_the_public_function_keeps_its_imports():
+    class Owner:
+        pass
+
+    def takes_owner(value: Owner):
+        pass
+
+    # What st.builds() wraps, which a strategy written by hand can hold directly
+    direct = builds(cmath.sqrt, st.integers()).wrapped_strategy
+    with temp_registered(Owner, direct):
+        source_code = ghostwriter.fuzz(takes_owner)
+    assert "value=st.builds(sqrt, st.integers())" in source_code
+    assert "from cmath import sqrt" in source_code
+
+
 def test_from_type_fallback_is_written_without_type_variables():
     assert "value=st.from_type(Generator))" in ghostwriter.fuzz(takes_generator)
     assert (
