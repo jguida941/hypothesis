@@ -42,5 +42,7 @@ Any other value which cannot be written is left as ``st.nothing()`` to be
 filled in, and is no longer written as whatever its ``repr`` evaluates to.
 A lambda function is written only if each name it uses can be
 imported or belongs to the module which defines the lambda.
+A default which holds one mutable object in two places is passed as the
+function holds it too, so that the two remain one object.
 
 Thanks to Justin Guida for this fix!

@@ -1108,6 +1108,31 @@ def _imports_for_strategy(strategy):
     return _valid_syntax_repr(strategy)[0]
 
 
+def _held_twice(value):
+    """Whether one object which can change is reached twice from ``value``."""
+    seen, pending = set(), [value]
+    while pending:
+        part = pending.pop()
+        record = dataclasses.is_dataclass(part) and not isinstance(part, type)
+        if isinstance(part, (list, dict, set, bytearray)) or (
+            record and not type(part).__dataclass_params__.frozen
+        ):
+            if id(part) in seen:
+                return True
+            seen.add(id(part))
+        if type(part) in (list, tuple, set, frozenset):
+            pending.extend(part)
+        elif type(part) is dict:
+            pending.extend((*part, *part.values()))
+        elif isinstance(part, functools.partial):
+            pending.extend((*part.args, *part.keywords.values()))
+        elif record:
+            pending.extend(
+                getattr(part, f.name, None) for f in dataclasses.fields(part)
+            )
+    return False
+
+
 def _default_source(value, funcs, references):
     """Return source for the default which one of ``funcs`` holds, if it is ``value``.
 
@@ -1182,7 +1207,10 @@ def _strategy_repr(strategy, prefix, references, unwritten, funcs=()):
                 value, prefix, references, unwritten, funcs
             )
             imports |= more
-        elif (found := _value_source(value, references)) is not None:
+        elif (
+            not _held_twice(value)
+            and (found := _value_source(value, references)) is not None
+        ):
             checked[name] = found
         elif (found := _lambda_source(value, references)) is not None:
             r = r.replace(name, found)
