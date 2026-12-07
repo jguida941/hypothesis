@@ -23,4 +23,11 @@ strategies, and parametrised types or large collections used as values.
 Names used inside a lambda function are now imported or qualified according to
 the objects they refer to.
 
+It also fixes the type annotations which the Ghostwriter writes for the
+arguments of a test when an annotation holds a nested class, an enum member,
+a number with a fractional part, or an instance of a class.  Previously the
+generated test could name something that was not imported, try to import
+something that is not a module, or not be written at all.  An annotation which
+cannot be written is left out.
+
 Thanks to Justin Guida for this fix!

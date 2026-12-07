@@ -11,6 +11,7 @@
 import ast
 import builtins
 import cmath
+import dataclasses
 import enum
 import fractions
 import importlib
@@ -29,7 +30,16 @@ from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
 from types import FunctionType, ModuleType
-from typing import Any, ForwardRef, Generic, Literal, TypeVar, get_args
+from typing import (
+    Annotated,
+    Any,
+    ForwardRef,
+    Generic,
+    Literal,
+    TypeVar,
+    get_args,
+    get_type_hints,
+)
 
 import attr
 import click
@@ -813,6 +823,23 @@ def test_binary_op_also_handles_frozensets():
     exec(source_code, {})
 
 
+@dataclasses.dataclass(slots=True, frozen=True)
+class Bound:
+    gt: float
+
+
+def annotated_with_instance(x: Annotated[float, Bound(gt=0)]) -> float:
+    return x
+
+
+def test_fuzz_annotated_metadata_instance_includes_imports():
+    # Regression test for issue #4943: the metadata of an Annotated parameter is
+    # written with its module, and imported, as annotated-types bounds need
+    source_code = ghostwriter.fuzz(annotated_with_instance)
+    assert "test_ghostwriter.Bound(gt=0)" in source_code
+    get_test_function(source_code)
+
+
 def test_binary_op_with_numpy_arrays_includes_imports():
     # Regression test for issue #4576: binary_operation should include imports
     # for numpy strategies like arrays(), scalar_dtypes(), and array_shapes()
@@ -1386,6 +1413,53 @@ def module_holding(monkeypatch, name, **members):
         setattr(module, as_, member)
     monkeypatch.setitem(sys.modules, name, module)
     return module
+
+
+class Shade(enum.Enum):
+    DARK = 1
+
+
+class Level(enum.IntEnum):
+    LOW = 1
+
+
+class Outer:
+    class Inner:
+        pass
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        Annotated[float, 0.5],
+        Annotated[float, Bound(gt=0.5)],
+        list[Annotated[float, 0.5]],
+        Annotated[float, Shade.DARK],
+        Literal[Shade.DARK],
+        Literal[Level.LOW],
+        Outer.Inner,
+        type[Outer.Inner],
+    ],
+)
+def test_annotation_is_written_from_the_objects_it_holds(monkeypatch, annotation):
+    def identity(value):
+        return value
+
+    identity.__annotations__["value"] = annotation
+    module_holding(monkeypatch, "annotated_objects", identity=identity)
+    test = get_test_function(ghostwriter.fuzz(identity))
+    written = get_type_hints(test.hypothesis.inner_test, include_extras=True)
+    assert written["value"] == annotation
+
+
+def test_annotation_which_cannot_be_written_is_left_out(monkeypatch):
+    def identity(value: Annotated[float, object()]):
+        return value
+
+    module_holding(monkeypatch, "unwritable_annotation", identity=identity)
+    source_code = ghostwriter.fuzz(identity)
+    assert "def test_fuzz_identity(value) -> None:" in source_code
+    get_test_function(source_code)
 
 
 def test_text_equal_to_a_name_used_while_writing_is_kept():
