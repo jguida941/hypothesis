@@ -520,5 +520,15 @@
     "issue": 39,
     "role": "defect",
     "title": "Unrelated function's test still written when a shared argument's resolver answers"
+  },
+  "test_GW_028_module_name_binding": {
+    "issue": 35,
+    "role": "defect",
+    "title": "Held object named like something else the module binds"
+  },
+  "test_GW_028_module_name_binding_controls": {
+    "issue": 35,
+    "role": "control",
+    "title": "Held object with a name of its own"
   }
 }
