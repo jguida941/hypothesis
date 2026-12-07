@@ -17,8 +17,9 @@ cases where it was previously calculated immediately.
 
 It also fixes generated tests which referred to an object by a name that was
 not imported, or that was bound to a different object: distinct functions that
-share a name, methods, partial functions, enum members, values nested inside
-other strategies, and parametrised types or large collections used as values.
+share a name, objects that share a name with something else which the test
+imports, methods, partial functions, enum members, values nested inside other
+strategies, and parametrised types or large collections used as values.
 Names used inside a lambda function are now imported or qualified according to
 the objects they refer to.
 
