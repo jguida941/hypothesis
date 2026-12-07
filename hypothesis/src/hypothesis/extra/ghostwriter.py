@@ -1407,11 +1407,13 @@ def _parameters_to_annotation_name(
 ) -> str | None:
     if parameters is None:
         return None
-    annotations = tuple(
-        annotation
-        for annotation in map(_parameter_to_annotation, parameters)
-        if annotation is not None
-    )
+    annotations = []
+    for parameter in parameters:
+        annotation = _parameter_to_annotation(parameter)
+        if annotation is None:
+            # Without it, the rest would say less than the argument takes.
+            return None
+        annotations.append(annotation)
     if not annotations:
         return None
     if len(annotations) == 1:

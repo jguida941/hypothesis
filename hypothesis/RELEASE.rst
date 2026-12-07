@@ -29,6 +29,7 @@ arguments of a test when an annotation holds a nested class, an enum member,
 a number with a fractional part, or an instance of a class.  Previously the
 generated test could name something that was not imported, try to import
 something that is not a module, or not be written at all.  An annotation which
-cannot be written is left out.
+cannot be written is left out, and so is the annotation of an argument shared
+by several functions if any part of it cannot be written.
 
 Thanks to Justin Guida for this fix!
