@@ -2927,3 +2927,56 @@ def test_GW_032_unrelated_test_resolver_answers(unrelated_test_cases):
     check_forms(check_unrelated_test_written, [
         ("resolver answers for both", unrelated_test_cases["resolves"]),
     ])
+
+
+@pytest.fixture
+def module_name_cases(tmp_path, monkeypatch):
+    # A function held as a default, named like something else the generated
+    # module binds. "aa_" modules are imported before Hypothesis and "zz_" after.
+    def load(module, name):
+        name = module if name is None else name
+        return name, load_fixture(tmp_path, monkeypatch, module, f'''\
+SEEN = []
+
+
+def {name}(*args, **kwargs):
+    raise AssertionError("the function held by the strategy was called")
+
+
+def target(x: int, f={name}):
+    SEEN.append(f)
+''')
+
+    return {
+        "given_before": load("aa_gw_names_given", "given"),
+        "given_after": load("zz_gw_names_given", "given"),
+        "st_before": load("aa_gw_names_st", "st"),
+        "reject_before": load("aa_gw_names_reject", "reject"),
+        "module_name": load("aa_gw_names_itself", None),
+        "name_of_its_own": load("aa_gw_names_plain", "only_here"),
+    }
+
+
+def check_module_name_binding(style, case):
+    name, module = case
+    del module.SEEN[:]
+    held = getattr(module, name)
+    source = ghostwriter.fuzz(module.target, except_=ValueError, style=style)
+    run_registered_generated(source)
+    assert module.SEEN, "the generated test never called the function"
+    assert all(f is held for f in module.SEEN), (name, module.SEEN[0])
+
+
+def test_GW_028_module_name_binding(module_name_cases):
+    check_forms(check_module_name_binding, [
+        (label, (module_name_cases[label],))
+        for label in (
+            "given_before", "given_after", "st_before", "reject_before", "module_name",
+        )
+    ])
+
+
+def test_GW_028_module_name_binding_controls(module_name_cases):
+    check_forms(check_module_name_binding, [
+        ("name of its own", (module_name_cases["name_of_its_own"],)),
+    ])
