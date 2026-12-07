@@ -32,7 +32,9 @@ jobs:
           persist-credentials: false
       - id: pins
         run: |
-          baseline=$(git rev-parse refs/remotes/origin/master)
+          # The baseline is a revision, not a branch: moving master must not change it.
+          baseline=4667e406e2370db04d307f569294e02ed985a59b
+          git cat-file -e "$baseline^{commit}"
           candidate=$(git rev-parse HEAD)
           test "$candidate" = "$GITHUB_SHA"
           git merge-base --is-ancestor "$baseline" "$candidate"
