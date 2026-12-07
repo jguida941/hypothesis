@@ -743,12 +743,13 @@ def _reference(obj, references):
     return name
 
 
-def _spell(references, imports, source, prefix="st.", *, mode="eval"):
+def _spell(references, imports, source, prefix="st.", *, mode="eval", qualified=False):
     """Write each reference by its short name, unless that would be ambiguous.
 
     A reference is replaced where it is used as a name, and never inside a
     literal which happens to contain the same text.  A short name is ambiguous
-    if anything else which ``imports`` binds has that name.
+    if anything else which ``imports`` binds has that name.  If ``qualified``,
+    every reference is written through its module, as annotations are.
     """
     if not references:
         return set(imports), source
@@ -780,7 +781,7 @@ def _spell(references, imports, source, prefix="st.", *, mode="eval"):
             text = qualname
         elif module == "hypothesis.strategies":
             text = prefix + qualname
-        elif len(owners[root]) == 1:
+        elif len(owners[root]) == 1 and not qualified:
             imports.add((module, root))
             text = qualname
         else:
@@ -1456,6 +1457,16 @@ def _join_argument_annotations(
     return arg_types, imports
 
 
+def _annotation_leaf(value: Any) -> _AnnotationData | None:
+    # Written from the object, as the parts of a strategy are.
+    references: dict = {}
+    source = _value_source(value, references)
+    if source is None:
+        return None
+    imports, source = _spell(references, set(), source, qualified=True)
+    return _AnnotationData(source, imports)
+
+
 def _parameter_to_annotation(parameter: Any) -> _AnnotationData | None:
     # if a ForwardRef could not be resolved
     if isinstance(parameter, str):
@@ -1518,7 +1529,7 @@ def _parameter_to_annotation(parameter: Any) -> _AnnotationData | None:
 
     # if not generic or no generic arguments
     if origin_type is None or origin_type == parameter:
-        return _AnnotationData(type_name, set(type_name.rsplit(".", maxsplit=1)[:-1]))
+        return _annotation_leaf(parameter)
 
     arg_types = get_args(parameter)
     if {type(a) for a in arg_types} == {TypeVar}:
