@@ -22,7 +22,8 @@ imports, methods, partial functions, enum members, values nested inside other
 strategies, and parametrised types or large collections used as values.
 Names used inside a lambda function are now imported or qualified according to
 the objects they refer to, including a lambda function held by a partial
-function or by a collection.
+function or by a collection.  An instance of a dataclass is written from the
+objects its fields hold, if calling the dataclass with them does nothing else.
 
 It also fixes the type annotations which the Ghostwriter writes for the
 arguments of a test when an annotation holds a nested class, an enum member,
