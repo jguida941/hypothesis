@@ -12,6 +12,7 @@ import ast
 import builtins
 import cmath
 import dataclasses
+import datetime
 import enum
 import fractions
 import functools
@@ -1490,6 +1491,34 @@ def test_annotation_of_which_one_part_cannot_be_written_is_left_out():
     source_code = ghostwriter.equivalent(whole_number, marked_number)
     assert "(value) -> None:" in source_code
     get_test_function(source_code)
+
+
+@dataclasses.dataclass(frozen=True)
+class Pair:
+    low: object
+    high: object
+
+
+def received_by(monkeypatch, held):
+    # What a function is given, where it holds `held`, by the test written for it
+    received = []
+
+    def target(x: int, value=held):
+        received.append(value)
+
+    module_holding(monkeypatch, "held_value", target=target)
+    get_test_function(ghostwriter.fuzz(target))()
+    return received
+
+
+def test_dataclass_instance_is_written_from_its_fields(monkeypatch):
+    held = Pair(low=Bound(gt=Decimal("1.5")), high=(Shade.DARK, math.sqrt))
+    assert set(received_by(monkeypatch, held)) == {held}
+
+
+def test_instance_of_a_class_named_like_its_module_is_written(monkeypatch):
+    held = datetime.datetime(2020, 1, 2, tzinfo=datetime.UTC)
+    assert set(received_by(monkeypatch, held)) == {held}
 
 
 def test_text_equal_to_a_name_used_while_writing_is_kept():

@@ -74,6 +74,7 @@ generally do their best to write you a useful test.  You can also use
 import ast
 import builtins
 import contextlib
+import dataclasses
 import enum
 import functools
 import inspect
@@ -706,6 +707,8 @@ def _clean_strategy_repr(r):
     return source.apply(source.edits)
 
 
+# Whose instances are taken to display how they are built: numpy for its dtypes.
+_DISPLAY_TRUSTED = sys.stdlib_module_names | {"numpy"}
 _LITERAL_TYPES = (int, float, complex, str, bytes, bool, type(None), EllipsisType)
 
 
@@ -863,6 +866,48 @@ def _held_source(value, references):
     return source
 
 
+def _fields_source(value, references):
+    """Return source which calls a dataclass with what its fields hold, or None.
+
+    Only for a class whose ``__init__`` was written by dataclasses, stores each
+    argument as the field of that name and runs nothing else, and whose
+    instances are equal when their fields are.  Calling it then gives back an
+    equal instance whatever the instance displays, so the call is not tried.
+    """
+    kind = type(value)
+    try:
+        params = vars(kind)["__dataclass_params__"]
+        fields = dataclasses.fields(value)
+        names = [field.name for field in fields]
+        plain = (
+            params.init
+            and params.eq
+            # not one kept from the body of the class
+            and vars(kind)["__init__"].__code__.co_filename == "<string>"
+            and all(field.init for field in fields)
+            and set(inspect.signature(kind).parameters) == set(names)
+            and not hasattr(kind, "__post_init__")
+            and kind.__new__ is object.__new__
+            and type(kind).__call__ is type.__call__
+            and (params.frozen or kind.__setattr__ is object.__setattr__)
+            and all(
+                isinstance(slot, types.MemberDescriptorType)
+                or not hasattr(type(slot), "__set__")
+                for slot in (inspect.getattr_static(kind, n, None) for n in names)
+            )
+        )
+        values = [getattr(value, name) for name in names]
+    except Exception:
+        return None
+    if not plain:
+        return None
+    parts = [_held_source(held, references) for held in values]
+    owner = _reference(kind, references)
+    if owner is None or None in parts:
+        return None
+    return f"{owner}({', '.join(map('='.join, zip(names, parts, strict=True)))})"
+
+
 def _value_source(value, references):
     """Return source built from a known value itself, or None."""
     kind = type(value)
@@ -895,31 +940,49 @@ def _value_source(value, references):
         if None in parts:
             return None
         return f"{_reference(functools, references)}.partial({', '.join(parts)})"
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return _fields_source(value, references)
     found = _reference(value, references)
     if found is None and (
         isinstance(value, (types.GenericAlias, types.UnionType))
         or kind.__module__ == "typing"
     ):
         found = _type_source(value, references)
-    if found is not None or callable(value):
+    if found is not None or inspect.isroutine(value) or isinstance(value, type):
         return found
-    # A value whose repr calls its own type, or starts from that type's module.
+    if kind.__module__.partition(".")[0] not in _DISPLAY_TRUSTED:
+        # What an instance displays is not the instance, and calling its class
+        # with that may run anything.
+        return None
+    # A value whose repr calls its own type, or starts from that type's module,
+    # and names nothing else.
     text = nicerepr(value)
     try:
-        root = ast.parse(text, mode="eval").body
+        tree = ast.parse(text, mode="eval")
     except SyntaxError:
         return None
+    root, called = tree.body, False
     while isinstance(root, (ast.Call, ast.Attribute)):
-        root = root.func if isinstance(root, ast.Call) else root.value
+        called = isinstance(root, ast.Call)
+        root = root.func if called else root.value
     if not (isinstance(root, ast.Name) and text.startswith(root.id)):
         return None
     owner = None
     named = [base for base in kind.__mro__ if base.__name__ == root.id]
-    if named:
+    if named and called:
         owner = _reference(named[0], references)
-    elif root.id == kind.__module__ and root.id in sys.modules:
+    elif root.id == kind.__module__ and root.id in sys.modules and not called:
         owner = _reference(sys.modules[root.id], references)
-    return owner and owner + text[len(root.id) :]
+    names = [node for node in ast.walk(tree) if isinstance(node, ast.Name)]
+    if owner is None or any(
+        node.id != root.id and not hasattr(builtins, node.id) for node in names
+    ):
+        return None
+    edits = _SourceEdits(text)
+    for node in names:
+        if node.id == root.id:
+            edits.replace(edits.start(node), edits.end(node), owner)
+    return edits.render(tree)
 
 
 def _leaf(leaves, value):
