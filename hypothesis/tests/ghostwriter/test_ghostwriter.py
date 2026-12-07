@@ -1638,6 +1638,30 @@ def test_value_which_no_function_holds_is_not_written_as_what_it_displays(held):
     assert ghostwriter._valid_syntax_repr(st.just(held)) == (set(), "nothing()")
 
 
+OFFSET = 10
+
+
+def takes_lambda_using_a_value_of_its_module(callback=lambda v: v + OFFSET):
+    assert callback(1) == 11
+
+
+def test_lambda_reads_a_value_of_its_module_where_the_module_holds_it():
+    get_test_function(ghostwriter.fuzz(takes_lambda_using_a_value_of_its_module))()
+
+
+def adding(n):
+    return lambda v: v + n
+
+
+def takes_lambda_closing_over_a_value(callback=adding(5)):
+    assert callback(1) == 6
+
+
+def test_lambda_closing_over_a_value_is_the_one_the_function_holds():
+    assert ghostwriter._lambda_source(adding(5), {}) is None
+    get_test_function(ghostwriter.fuzz(takes_lambda_closing_over_a_value))()
+
+
 def test_text_equal_to_a_name_used_while_writing_is_kept():
     class Owner:
         pass
