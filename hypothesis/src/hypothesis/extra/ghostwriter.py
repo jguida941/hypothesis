@@ -573,9 +573,8 @@ def _get_strategies(
 
         for k, v in strat.kwargs.items():
             if k in hints and not _completely_written(v):
-                # e.g. from_type(Hashable) is OK but the unwrapped repr is not.
-                # Type variables are not exploited, so they are only clutter here.
-                v = LazyStrategy(st.from_type, (_strip_typevars(hints[k]),), {})
+                # e.g. from_type(Hashable) is OK but the unwrapped repr is not
+                v = LazyStrategy(st.from_type, (hints[k],), {})
             if k in given_strategies:
                 given_strategies[k] |= v
             else:
@@ -1055,6 +1054,9 @@ def _strategy_repr(strategy, prefix, references, unwritten):
     # String-replace to hide the special case in from_type() for Decimal('snan')
     finite = isinstance(strategy, SampledFromStrategy)
     imports, r, leaves = (_finite_structure if finite else _structure)(strategy)
+    if getattr(strategy, "function", None) is st.from_type:
+        # Remove any typevars; we don't exploit them so they're just clutter here
+        leaves = {name: _strip_typevars(leaf) for name, leaf in leaves.items()}
     # A leaf with no checked source is shown as it always was, before the checks
     # below; checked sources are substituted afterwards, so they stay verbatim.
     checked = {}
