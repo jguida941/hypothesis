@@ -743,15 +743,34 @@ def _reference(obj, references):
     return name
 
 
-def _spell(references, imports, source, prefix="st."):
-    """Write each reference by its short name, unless that would be ambiguous."""
-    used = {name: ref for name, ref in references.items() if name in source}
+def _spell(references, imports, source, prefix="st.", *, mode="eval"):
+    """Write each reference by its short name, unless that would be ambiguous.
+
+    A reference is replaced where it is used as a name, and never inside a
+    literal which happens to contain the same text.  A short name is ambiguous
+    if anything else which ``imports`` binds has that name.
+    """
+    if not references:
+        return set(imports), source
+    tree = ast.parse(source, mode=mode)
+    nodes = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id in references
+    ]
+    used = {node.id: references[node.id] for node in nodes}
     owners = defaultdict(set)
     for _, module, qualname in used.values():
         if module != "hypothesis.strategies":
             root = (qualname or module).partition(".")[0]
             owners[root].add((module, qualname is None))
+    for imp in imports:
+        if isinstance(imp, tuple):
+            owners[imp[1].split(" as ")[-1]].add((imp[0], False))
+        else:
+            owners[imp.partition(".")[0]].add((imp, True))
     imports = set(imports)
+    texts = {}
     for name, (_, module, qualname) in used.items():
         root = (qualname or module).partition(".")[0]
         if qualname is None:
@@ -767,8 +786,11 @@ def _spell(references, imports, source, prefix="st."):
         else:
             imports.add(module)
             text = f"{module}.{qualname}"
-        source = source.replace(name, text)
-    return imports, source
+        texts[name] = text
+    edits = _SourceEdits(source)
+    for node in nodes:
+        edits.replace(edits.start(node), edits.end(node), texts[node.id])
+    return imports, edits.render(tree)
 
 
 def _type_source(value, references):
@@ -1271,6 +1293,7 @@ def _make_test_body(
     given_strategies: Mapping[str, str | st.SearchStrategy] | None = None,
     imports: ImportSet | None = None,
     annotate: bool,
+    references: dict,
 ) -> tuple[ImportSet, str]:
     # A set of modules to import - we might add to this later.  The import code
     # is written later, so we can have one import section for multiple magic()
@@ -1288,15 +1311,13 @@ def _make_test_body(
                 f"Can't write a property-based test for {names}, "
                 "because there are no arguments to generate."
             )
-        references = {}
+        # The references are spelled by _make_test, once the whole module is known.
         reprs = [
             (k, *_valid_syntax_repr(v, qualified=True, references=references))
             for k, v in given_strategies.items()
         ]
         given_args = ", ".join(f"{k}={source}" for k, _, source in reprs)
-        imports, given_args = _spell(
-            references, imports.union(*(imp for _, imp, _ in reprs)), given_args
-        )
+        imports = imports.union(*(imp for _, imp, _ in reprs))
 
     if except_:
         # Convert to strings, either builtin names or qualified names.
@@ -1533,12 +1554,14 @@ def _are_annotations_used(*functions: Callable) -> bool:
     return False
 
 
-def _make_test(imports: ImportSet, body: str) -> str:
+def _make_test(imports: ImportSet, body: str, references: dict) -> str:
+    # Everything the module binds is known before its references are spelled.
+    fixed = {("hypothesis", "given"), ("hypothesis", "strategies as st")}
+    if "        reject()\n" in body:
+        fixed.add(("hypothesis", "reject"))
+    imports, body = _spell(references, imports | fixed, body, mode="exec")
     do_not_import = {"builtins", "__main__", "hypothesis.strategies"}
-    imports = (imports - do_not_import) | {
-        ("hypothesis", "given"),
-        ("hypothesis", "strategies as st"),
-    }
+    imports = (imports - do_not_import) | fixed
     if any(prefix in body for prefix in ("builtins.", "__main__.")):
         tree = ast.parse(body)
         source = _SourceEdits(body)
@@ -1582,8 +1605,6 @@ def _make_test(imports: ImportSet, body: str) -> str:
             else:
                 imports.add(root)
         body = source.render(tree)
-    if "        reject()\n" in body:
-        imports.add(("hypothesis", "reject"))
 
     direct = {f"import {i}" for i in imports if isinstance(i, str)}
     from_imports = defaultdict(set)
@@ -1758,8 +1779,12 @@ def magic(
     if annotate is None:
         annotate = _are_annotations_used(*by_name.values())
 
+    references: dict = {}
+
     def make_(how, *args, **kwargs):
-        imp, body = how(*args, **kwargs, except_=except_, style=style)
+        imp, body = how(
+            *args, **kwargs, except_=except_, style=style, references=references
+        )
         imports.update(imp)
         parts.append(body)
 
@@ -1857,7 +1882,7 @@ def magic(
             ghost="fuzz",
             annotate=annotate,
         )
-    return _make_test(imports, "\n".join(parts))
+    return _make_test(imports, "\n".join(parts), references)
 
 
 def fuzz(
@@ -1913,6 +1938,7 @@ def fuzz(
     if annotate is None:
         annotate = _are_annotations_used(func)
 
+    references: dict = {}
     imports, body = _make_test_body(
         func,
         test_body=_write_call(func, except_=except_),
@@ -1920,8 +1946,9 @@ def fuzz(
         ghost="fuzz",
         style=style,
         annotate=annotate,
+        references=references,
     )
-    return _make_test(imports, body)
+    return _make_test(imports, body, references)
 
 
 def idempotent(
@@ -1973,6 +2000,7 @@ def idempotent(
     if annotate is None:
         annotate = _are_annotations_used(func)
 
+    references: dict = {}
     imports, body = _make_test_body(
         func,
         test_body="result = {}\nrepeat = {}".format(
@@ -1984,11 +2012,12 @@ def idempotent(
         ghost="idempotent",
         style=style,
         annotate=annotate,
+        references=references,
     )
-    return _make_test(imports, body)
+    return _make_test(imports, body, references)
 
 
-def _make_roundtrip_body(funcs, except_, style, annotate):
+def _make_roundtrip_body(funcs, except_, style, annotate, references):
     first_param = next(iter(_get_params(funcs[0])))
     test_lines = [
         _write_call(funcs[0], assign="value0", except_=except_),
@@ -2005,6 +2034,7 @@ def _make_roundtrip_body(funcs, except_, style, annotate):
         ghost="roundtrip",
         style=style,
         annotate=annotate,
+        references=references,
     )
 
 
@@ -2038,7 +2068,11 @@ def roundtrip(
     if annotate is None:
         annotate = _are_annotations_used(*funcs)
 
-    return _make_test(*_make_roundtrip_body(funcs, except_, style, annotate))
+    references: dict = {}
+    return _make_test(
+        *_make_roundtrip_body(funcs, except_, style, annotate, references),
+        references,
+    )
 
 
 def _get_varnames(funcs):
@@ -2050,7 +2084,7 @@ def _get_varnames(funcs):
     return var_names
 
 
-def _make_equiv_body(funcs, except_, style, annotate):
+def _make_equiv_body(funcs, except_, style, annotate, references):
     var_names = _get_varnames(funcs)
     test_lines = [
         _write_call(f, assign=vname, except_=except_)
@@ -2068,6 +2102,7 @@ def _make_equiv_body(funcs, except_, style, annotate):
         ghost="equivalent",
         style=style,
         annotate=annotate,
+        references=references,
     )
 
 
@@ -2090,7 +2125,7 @@ else:
 """.rstrip()
 
 
-def _make_equiv_errors_body(funcs, except_, style, annotate):
+def _make_equiv_errors_body(funcs, except_, style, annotate, references):
     var_names = _get_varnames(funcs)
     first, *rest = funcs
     first_call = _write_call(first, assign=var_names[0], except_=except_)
@@ -2121,6 +2156,7 @@ def _make_equiv_errors_body(funcs, except_, style, annotate):
         ghost="equivalent",
         style=style,
         annotate=annotate,
+        references=references,
     )
     return imports | extra_imports, source_code
 
@@ -2162,11 +2198,16 @@ def equivalent(
     if annotate is None:
         annotate = _are_annotations_used(*funcs)
 
+    references: dict = {}
     if allow_same_errors and not any(issubclass(Exception, ex) for ex in except_):
-        imports, source_code = _make_equiv_errors_body(funcs, except_, style, annotate)
+        imports, source_code = _make_equiv_errors_body(
+            funcs, except_, style, annotate, references
+        )
     else:
-        imports, source_code = _make_equiv_body(funcs, except_, style, annotate)
-    return _make_test(imports, source_code)
+        imports, source_code = _make_equiv_body(
+            funcs, except_, style, annotate, references
+        )
+    return _make_test(imports, source_code, references)
 
 
 X = TypeVar("X")
@@ -2227,6 +2268,7 @@ def binary_operation(
     if annotate is None:
         annotate = _are_annotations_used(func)
 
+    references: dict = {}
     imports, body = _make_binop_body(
         func,
         associative=associative,
@@ -2236,8 +2278,9 @@ def binary_operation(
         except_=except_,
         style=style,
         annotate=annotate,
+        references=references,
     )
-    return _make_test(imports, body)
+    return _make_test(imports, body, references)
 
 
 def _make_binop_body(
@@ -2250,12 +2293,12 @@ def _make_binop_body(
     except_: tuple[type[Exception], ...],
     style: str,
     annotate: bool,
+    references: dict,
 ) -> tuple[ImportSet, str]:
     strategies = _get_strategies(func)
     operands, b = (strategies.pop(p) for p in list(_get_params(func))[:2])
     # Two operands are the same strategy only if they are written the same way
     # from the objects they hold; their display representations can coincide.
-    references = {}
     written = [
         _valid_syntax_repr(s, qualified=True, references=references)[1]
         for s in (operands, b)
@@ -2287,6 +2330,7 @@ def _make_binop_body(
             style=style,
             given_strategies={**strategies, **{n: operands_name for n in args}},
             annotate=annotate,
+            references=references,
         )
         all_imports.update(imports)
         if style == "unittest":
@@ -2374,7 +2418,9 @@ def _make_binop_body(
         ]
         maker(do.__name__ + "_distributes_over", "abc", "\n".join(dist_parts))
 
-    operands_imports, operands_repr = _valid_syntax_repr(operands, qualified=True)
+    operands_imports, operands_repr = _valid_syntax_repr(
+        operands, qualified=True, references=references
+    )
     all_imports.update(operands_imports)
     classdef = ""
     if style == "unittest":
@@ -2411,12 +2457,20 @@ def ufunc(
     if annotate is None:
         annotate = _are_annotations_used(func)
 
+    references: dict = {}
     return _make_test(
-        *_make_ufunc_body(func, except_=except_, style=style, annotate=annotate)
+        *_make_ufunc_body(
+            func,
+            except_=except_,
+            style=style,
+            annotate=annotate,
+            references=references,
+        ),
+        references,
     )
 
 
-def _make_ufunc_body(func, *, except_, style, annotate):
+def _make_ufunc_body(func, *, except_, style, annotate, references):
     import hypothesis.extra.numpy as npst
 
     if func.signature is None:
@@ -2461,4 +2515,5 @@ def _make_ufunc_body(func, *, except_, style, annotate):
         given_strategies={"data": st.data(), "shapes": shapes, "types": types},
         imports={("hypothesis.extra.numpy", "arrays")},
         annotate=annotate,
+        references=references,
     )

@@ -166,7 +166,7 @@ def test_nested_debug_field_preserves_the_format_spec():
 def test_equals_in_fstring_comment():
     source = 'f"""{builtins.len([0])  # expected = 1\n}"""'
     namespace = {}
-    exec(ghostwriter._make_test(set(), "result = " + source), namespace)
+    exec(ghostwriter._make_test(set(), "result = " + source, {}), namespace)
     assert namespace["result"] == "1"
 
 
@@ -185,7 +185,7 @@ def test_equals_in_fstring_comment():
 )
 def test_debug_field_keeps_its_display_text(source):
     namespace = {}
-    exec(ghostwriter._make_test(set(), "result = " + source), namespace)
+    exec(ghostwriter._make_test(set(), "result = " + source, {}), namespace)
     assert namespace["result"] == eval(source, {"builtins": builtins})
 
 
@@ -206,7 +206,7 @@ def test_debug_line_continuation_preserves_original_quoting(prefix, parameters):
     source = prefix + '"""literal { (\\\n builtins.len([0])) = }"""'
     body = f"def run({parameters}):\n    return {source}\nresult = run()"
     namespace = {}
-    exec(ghostwriter._make_test(set(), body), namespace)
+    exec(ghostwriter._make_test(set(), body, {}), namespace)
     assert namespace["result"] == eval(source, {"builtins": builtins})
 
 
@@ -214,7 +214,7 @@ def test_debug_line_continuation_preserves_original_quoting(prefix, parameters):
 def test_unicode_line_separator_in_literal(newline):
     body = 'x = "a\u2028abcdefghijklmnop"\ny = "builtins.marker"\nz = builtins.len(x)\n'
     namespace = {}
-    exec(ghostwriter._make_test(set(), body.replace("\n", newline)), namespace)
+    exec(ghostwriter._make_test(set(), body.replace("\n", newline), {}), namespace)
     assert (namespace["y"], namespace["z"]) == ("builtins.marker", 18)
 
 
@@ -963,6 +963,7 @@ def test_exception_deduplication(exceptions, output):
         except_=exceptions,
         style="pytest",
         annotate=False,
+        references={},
     )
     assert f"except {output}:" in body
 
@@ -1375,6 +1376,92 @@ def test_strategy_made_without_the_public_function_keeps_its_imports():
         source_code = ghostwriter.fuzz(takes_owner)
     assert "value=st.builds(sqrt, st.integers())" in source_code
     assert "from cmath import sqrt" in source_code
+
+
+def module_holding(monkeypatch, name, **members):
+    # An importable module of objects which say that they were defined in it
+    module = ModuleType(name)
+    for as_, member in members.items():
+        member.__module__, member.__qualname__ = name, as_
+        setattr(module, as_, member)
+    monkeypatch.setitem(sys.modules, name, module)
+    return module
+
+
+def test_text_equal_to_a_name_used_while_writing_is_kept():
+    class Owner:
+        pass
+
+    def takes_owner(value: Owner):
+        pass
+
+    # What the ghostwriter calls the first object which it has yet to spell
+    name = ghostwriter._reference(cmath.sqrt, {})
+    with temp_registered(Owner, st.tuples(just(cmath.sqrt), just(name))):
+        source_code = ghostwriter.fuzz(takes_owner)
+    assert f'value=st.tuples(st.just(sqrt), st.just("{name}"))' in source_code
+
+
+@pytest.mark.parametrize("name", ["given", "st", "reject", "collisions"])
+def test_object_is_still_given_when_the_module_binds_its_name(name, monkeypatch):
+    received = []
+
+    class Owner:
+        pass
+
+    def target(value: Owner):
+        received.append(value)
+
+    def held():
+        pass
+
+    held.__name__ = name
+    # Imported before Hypothesis, whose own names would otherwise replace these
+    module_holding(
+        monkeypatch, "collisions", Owner=Owner, target=target, **{name: held}
+    )
+    with temp_registered(Owner, just(held)):
+        source_code = ghostwriter.fuzz(target, except_=ValueError)
+    get_test_function(source_code)()
+    assert received
+    assert all(value is held for value in received)
+
+
+def test_objects_with_one_name_in_two_tests_of_a_module_are_told_apart(monkeypatch):
+    received = {math.sqrt: [], cmath.sqrt: []}
+
+    class Real:
+        pass
+
+    class Complex:
+        pass
+
+    def real(value: Real):
+        received[math.sqrt].append(value)
+
+    def complex_(value: Complex):
+        received[cmath.sqrt].append(value)
+
+    module_holding(
+        monkeypatch,
+        "composed",
+        Real=Real,
+        Complex=Complex,
+        real=real,
+        complex_=complex_,
+    )
+    with (
+        temp_registered(Real, just(math.sqrt)),
+        temp_registered(Complex, just(cmath.sqrt)),
+    ):
+        source_code = ghostwriter.magic(real, complex_)
+    namespace = {}
+    exec(source_code, namespace)
+    namespace["test_fuzz_real"]()
+    namespace["test_fuzz_complex_"]()
+    for function, values in received.items():
+        assert values
+        assert all(value is function for value in values)
 
 
 def test_from_type_fallback_is_written_without_type_variables():
