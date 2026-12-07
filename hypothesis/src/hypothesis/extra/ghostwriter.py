@@ -1107,6 +1107,12 @@ def _default_source(value, funcs, references):
     return None
 
 
+def _shown_by_name(value):
+    """Whether what is shown for ``value`` is only its name, and builds nothing."""
+    name = getattr(value, "__name__", "<lambda>")
+    return (inspect.isroutine(value) or isinstance(value, type)) and name != "<lambda>"
+
+
 def _strategy_repr(strategy, prefix, references, unwritten, funcs=()):
     # Some callers already supply source, such as the shared operands variable.
     if isinstance(strategy, str):
@@ -1166,6 +1172,9 @@ def _strategy_repr(strategy, prefix, references, unwritten, funcs=()):
         else:
             if value is not _can_hash:  # removed by name below, never written
                 unwritten.append(value)
+            if finite and not _shown_by_name(value):
+                # What a value displays is not the value.
+                raise SyntaxError("a value which cannot be written from the object")
             display = get_pretty_function_description if finite else nicerepr
             r = r.replace(name, display(value))
     if "<unknown>" in r or ".filter(_can_hash)" in r:

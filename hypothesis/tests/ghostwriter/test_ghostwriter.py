@@ -1631,6 +1631,13 @@ def test_defaults_of_an_argument_shared_by_two_functions_are_passed_to_both(
     assert {id(value) for value in received[0]} == {id(held[0]), id(held[1])}
 
 
+@pytest.mark.parametrize(
+    "held", NOT_WHAT_THEY_DISPLAY[:-1], ids=lambda held: type(held).__name__
+)
+def test_value_which_no_function_holds_is_not_written_as_what_it_displays(held):
+    assert ghostwriter._valid_syntax_repr(st.just(held)) == (set(), "nothing()")
+
+
 def test_text_equal_to_a_name_used_while_writing_is_kept():
     class Owner:
         pass
