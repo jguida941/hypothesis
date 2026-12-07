@@ -838,23 +838,42 @@ def _lambda_source(function, references):
     """Return a lambda's source with its free names written from what they hold.
 
     The printed source says where each name is used; the function itself says
-    which object the name denotes, in its globals or its closure.
+    which object the name denotes, in its globals or its closure.  None, if one
+    of them can be written neither from the object nor as its module's own name.
     """
     if not (inspect.isfunction(function) and function.__name__ == "<lambda>"):
         return None
     text = get_pretty_function_description(function)
+    code, closure = function.__code__, function.__closure__ or ()
     try:
         tree = ast.parse(text, mode="eval")
-        closure = inspect.getclosurevars(function)
-    except (SyntaxError, ValueError, TypeError):
+        cells = {
+            name: cell.cell_contents
+            for name, cell in zip(code.co_freevars, closure, strict=True)
+        }
+    except (SyntaxError, ValueError):
         return None
-    held = {**closure.globals, **closure.nonlocals}
+    module = sys.modules.get(function.__module__)
+    own = module is not None and vars(module) is function.__globals__
     edits = _SourceEdits(text)
     for node, bound in _scoped_nodes(tree):
-        if isinstance(node, ast.Name) and node.id in held and node.id not in bound:
-            reference = _reference(held[node.id], references)
-            if reference is not None and isinstance(node.ctx, ast.Load):
-                edits.replace(edits.start(node), edits.end(node), reference)
+        if not isinstance(node, ast.Name) or node.id in bound:
+            continue
+        if node.id in cells:
+            reference = _reference(cells[node.id], references)
+        elif node.id in function.__globals__:
+            reference = _reference(function.__globals__[node.id], references)
+            if reference is None and own:
+                # read where the lambda itself reads it, each time it is called
+                reference = f"{_reference(module, references)}.{node.id}"
+        elif hasattr(builtins, node.id):
+            continue
+        else:
+            reference = None
+        if reference is None:
+            return None
+        if isinstance(node.ctx, ast.Load):
+            edits.replace(edits.start(node), edits.end(node), reference)
     return edits.render(tree)
 
 

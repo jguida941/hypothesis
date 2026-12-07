@@ -40,5 +40,7 @@ function itself holds.  Previously it could pass a different object, use a name
 which was not imported, or leave ``st.nothing()`` to be filled in.
 Any other value which cannot be written is left as ``st.nothing()`` to be
 filled in, and is no longer written as whatever its ``repr`` evaluates to.
+A lambda function is written only if each name it uses can be
+imported or belongs to the module which defines the lambda.
 
 Thanks to Justin Guida for this fix!
