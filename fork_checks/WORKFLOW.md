@@ -1,6 +1,6 @@
 # Fork development process
 
-One owner per question. This fork owns its public documentation, work selection and evidence. External development methods and records remain outside this repository.
+One owner per question. This fork owns its public documentation, work selection and evidence.
 
 | Question | Owner |
 | --- | --- |
@@ -42,15 +42,12 @@ The checked-in comparison page links to CI rather than storing PASS/FAIL rows. T
 [Issue #41](https://github.com/jguida941/hypothesis/issues/41) owns reconciliation with upstream. For each incoming upstream revision:
 
 1. Record its exact revision. Comparisons name their baseline by revision, never by a branch, and earlier baselines and their records stay as they are.
-2. Classify each change by its relation to this fork: unrelated to what the fork changed; a correction of something the fork also corrects; a correction of something the fork has not corrected; or in conflict with the fork's design.
-3. Integrate unrelated changes normally and run their tests.
-4. For an overlapping correction, run upstream's new tests unchanged against the fork, and the fork's registered cases against upstream, on the same interpreters. Find where the defect comes from, and try the neighbouring cases on upstream's parent revision, its merged revision and the fork alike. Separate what the change leaves unresolved from what it newly breaks.
-5. Keep the behaviour upstream's tests establish. Adopt upstream's implementation where it is the better one; where the fork already produces that behaviour by a mechanism of its own, keep the tests and do not add a second mechanism.
-6. Record the disposition of every incoming change in the issue, with its evidence: integrated, adapted, superseded by an equivalent correction, or deferred.
-7. After reconciliation, rerun the comparison and the native suites. No case, control or upstream test which passed before may fail.
-
-Findings which favour upstream's implementation are recorded like any other.
+2. Integrate the changes which do not touch what the fork changed, and run their tests.
+3. Where a change overlaps a correction of the fork, run upstream's new tests unchanged against the fork and the fork's registered cases against upstream, on the same interpreters.
+4. Keep the behaviour upstream's tests establish.
+5. Record the disposition of every incoming change in the issue: integrated, adapted, superseded by an equivalent correction, or deferred.
+6. After reconciliation, rerun the comparison and the native suites. No case, control or upstream test which passed before may fail.
 
 ## Check boundaries
 
-Run the cheap projection controls with `python3 -B -m unittest discover -s fork_checks -p test_project.py -v`. They challenge stale Markdown, changed report bytes, wrong revisions, incomplete runs, missing cases, invalid outcomes, wrong suite bytes, and duplicate jobs. The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream mirror. Branch scoped repairs from `development`, review their exact evidence before integration, and advance `main` only to an explicitly reviewed development checkpoint. Preserve case identities, retained evidence and the upstream ancestry check on promotion. A promotion does not itself accept a defect. Retire old branches only after proving that their unique history and evidence have a verified recovery reference. No automatically scheduled repair, upstream write or acceptance.
+Run the cheap projection controls with `python3 -B -m unittest discover -s fork_checks -p test_project.py -v`. They check for stale Markdown, changed report bytes, wrong revisions, incomplete runs, missing cases, invalid outcomes, wrong suite bytes, and duplicate jobs. The projection validates relationships and byte identity; it is not semantic or native assurance. A completed comparison remains historical when product code or suite changes. Run the mechanical check independently of expensive native execution. Preserve `master` as the clean upstream mirror. Branch scoped repairs from `development`, review their exact evidence before integration, and advance `main` only to an explicitly reviewed development checkpoint. Preserve case identities, retained evidence and the upstream ancestry check on promotion. A promotion does not itself accept a defect. Retire old branches only after proving that their unique history and evidence have a verified recovery reference. No automatically scheduled repair, upstream write or acceptance.

@@ -4,7 +4,7 @@ Title: `AREA-NNN: observed incorrect behavior`
 
 ## Contract
 
-Identify the intended behavior and applicable API or invariant.
+Identify the intended behavior and the applicable API or documented behavior.
 
 ## Reproduction
 
@@ -12,7 +12,7 @@ Record the exact revision, interpreter, minimal executable example, actual resul
 
 ## Scope and controls
 
-Identify the responsible boundary, a neighboring valid control, the comparison case and out-of-scope work.
+Identify the affected code, a control which passes and must keep passing, the comparison case and out-of-scope work.
 
 ## Acceptance
 
