@@ -1478,6 +1478,20 @@ def test_lambdas_held_by_other_values_are_written(monkeypatch):
     assert results == {(3, 4)}
 
 
+def whole_number(value: int):
+    pass
+
+
+def marked_number(value: Annotated[float, object()]):
+    pass
+
+
+def test_annotation_of_which_one_part_cannot_be_written_is_left_out():
+    source_code = ghostwriter.equivalent(whole_number, marked_number)
+    assert "(value) -> None:" in source_code
+    get_test_function(source_code)
+
+
 def test_text_equal_to_a_name_used_while_writing_is_kept():
     class Owner:
         pass
