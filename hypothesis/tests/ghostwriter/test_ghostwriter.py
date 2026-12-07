@@ -1662,6 +1662,23 @@ def test_lambda_closing_over_a_value_is_the_one_the_function_holds():
     get_test_function(ghostwriter.fuzz(takes_lambda_closing_over_a_value))()
 
 
+def test_default_which_holds_one_list_twice_is_the_one_the_function_holds(monkeypatch):
+    part = [1]
+    received = received_by(monkeypatch, [part, part])
+    assert received
+    assert all(value[0] is value[1] for value in received)
+
+
+def test_default_which_holds_two_equal_lists_is_written(monkeypatch):
+    held = [[1], [1]]
+
+    def target(x: int, value=held):
+        pass
+
+    module_holding(monkeypatch, "held_default", target=target)
+    assert "value=st.just([[1], [1]])" in ghostwriter.fuzz(target)
+
+
 def test_text_equal_to_a_name_used_while_writing_is_kept():
     class Owner:
         pass
